@@ -5,6 +5,7 @@ import {
   type AcmiState,
   type Coalition,
   isAircraft,
+  isHelicopter,
   isSurfaceUnit,
 } from "../tacview/acmi";
 import { parsePilotCallsign } from "./callsign";
@@ -15,12 +16,22 @@ import {
   EgressTracker,
   type Surroundings,
 } from "./egress";
-import { hasPosition, isAirborne, isParked } from "./flight";
+import {
+  hasPosition,
+  isAirborne,
+  isHelicopterOnGround,
+  isParked,
+} from "./flight";
 import { ThreatAssessor, type ThreatSettings } from "./threat";
 
 export type DirectorSettings = ThreatSettings &
   EgressSettings &
-  Pick<Settings, "peaceProbability">;
+  Pick<
+    Settings,
+    | "peaceProbability"
+    | "helicopterLandingSeconds"
+    | "helicopterGroundAglMeters"
+  >;
 
 export interface Player {
   id: string;
@@ -38,6 +49,10 @@ interface PlayerState {
   egress: EgressTracker;
   /** Result of this sortie's Peace roll, or null before the first egress. */
   peaceRoll: boolean | null;
+  /** True after a helicopter leaves the ground, until it lands. */
+  helicopterInSortie: boolean;
+  /** Time in milliseconds when a helicopter came to the ground, or null if it is not on the ground. */
+  helicopterGroundedSince: number | null;
 }
 
 export class Director {
@@ -84,16 +99,31 @@ export class Director {
           pilot,
           egress: new EgressTracker(this.settings),
           peaceRoll: null,
+          helicopterInSortie: false,
+          helicopterGroundedSince: null,
         };
         this.states.set(o.id, state);
       }
 
       const serious = this.threats.isInSeriousFight(o, surroundings.aircraft);
-      const airborne = isAirborne(o);
+      let landed: boolean;
+      let airborne: boolean;
+      if (isHelicopter(o)) {
+        const onGround = isHelicopterOnGround(
+          o,
+          this.settings.helicopterGroundAglMeters,
+        );
+        landed = this.updateHelicopterLanding(state, onGround, now);
+        // Helicopters often fly lower than 10 m AGL, so any flight counts as airborne.
+        airborne = !landed;
+      } else {
+        landed = isParked(o);
+        airborne = isAirborne(o);
+      }
       const egressing = state.egress.update(o, airborne, surroundings, now);
 
       let category: Category;
-      if (isParked(o)) {
+      if (landed) {
         // Landing ends the sortie.
         category = "briefing";
         state.peaceRoll = null;
@@ -130,5 +160,33 @@ export class Director {
       }
     }
     return players;
+  }
+
+  /**
+   * Returns whether a helicopter has landed. A helicopter that has not left the ground
+   * has landed. In a sortie, a helicopter lands after it is on the ground for the
+   * landing time, so hovers and cargo stops continue the sortie.
+   */
+  private updateHelicopterLanding(
+    state: PlayerState,
+    onGround: boolean,
+    now: number,
+  ): boolean {
+    if (!onGround) {
+      state.helicopterInSortie = true;
+      state.helicopterGroundedSince = null;
+      return false;
+    }
+    state.helicopterGroundedSince ??= now;
+    if (!state.helicopterInSortie) {
+      return true;
+    }
+    const groundedMs = now - state.helicopterGroundedSince;
+    const landingMs = this.settings.helicopterLandingSeconds * 1000;
+    if (groundedMs >= landingMs) {
+      state.helicopterInSortie = false;
+      return true;
+    }
+    return false;
   }
 }

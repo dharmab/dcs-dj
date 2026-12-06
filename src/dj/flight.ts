@@ -32,6 +32,23 @@ export function isParked(o: TacviewObject): boolean {
   return o.agl === undefined || o.agl <= WVR_MIN_AGL_M;
 }
 
+/**
+ * On the ground at taxi speed or slower. If AGL is known, a helicopter higher
+ * than groundAglM is hovering, not on the ground.
+ */
+export function isHelicopterOnGround(
+  o: TacviewObject,
+  groundAglM: number,
+): boolean {
+  if (!isParked(o)) {
+    return false;
+  }
+  if (o.agl === undefined) {
+    return true;
+  }
+  return o.agl <= groundAglM;
+}
+
 export function isAirborne(o: TacviewObject): boolean {
   if (isParked(o)) {
     return false;
