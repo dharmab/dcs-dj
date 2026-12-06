@@ -78,6 +78,8 @@ export interface CurrentTrack {
   startTime: number;
   /** Length in seconds, or null if the playlist does not state it. */
   duration: number | null;
+  /** Server time in milliseconds when the track is replaced, or null if the category has no rotation. */
+  changeTime: number | null;
 }
 
 /** Each coalition's current track per category. */
@@ -96,6 +98,8 @@ export interface Placement {
   category: Category;
   /** Null if the category's playlist is empty. */
   track: CurrentTrack | null;
+  /** True if this call replaced the track because of rotation. */
+  rotated: boolean;
 }
 
 interface StreamTarget {
@@ -123,6 +127,19 @@ function resolveStream(listener: Listener, players: Player[]): StreamTarget {
   };
 }
 
+/**
+ * When to replace a track that has played for a long time. Each track is replaced
+ * at a random time between minMs and maxMs after it starts.
+ */
+export interface TrackRotation {
+  /** Categories whose tracks are replaced. */
+  categories: readonly Category[];
+  minMs: number;
+  maxMs: number;
+  /** Returns a number in [0, 1). */
+  random: () => number;
+}
+
 /** Applies hold times to each stream and assigns each coalition one track per category. */
 export class Mixer {
   tracks: TrackTable;
@@ -140,6 +157,8 @@ export class Mixer {
   /**
    * Places each listener in a coalition, category, and track.
    * pickTrack selects a random track for a category that has no current track.
+   * When rotation is set, a track is replaced at its change time by a track from
+   * pickTrack, which receives the old track's file to exclude.
    * Tracks that no listener uses are cleared.
    */
   mix(
@@ -147,7 +166,8 @@ export class Mixer {
     players: Player[],
     now: number,
     holdMs: number,
-    pickTrack: (category: Category) => Track | undefined,
+    pickTrack: (category: Category, exclude?: string) => Track | undefined,
+    rotation?: TrackRotation,
   ): Placement[] {
     const targets = listeners.map((l) => resolveStream(l, players));
 
@@ -166,23 +186,53 @@ export class Mixer {
       }
     }
 
+    const isRotated = (category: Category): boolean =>
+      rotation !== undefined && rotation.categories.includes(category);
+    const start = (category: Category, picked: Track): CurrentTrack => {
+      let changeTime: number | null = null;
+      if (rotation && isRotated(category)) {
+        const windowMs = rotation.maxMs - rotation.minMs;
+        changeTime = now + rotation.minMs + rotation.random() * windowMs;
+      }
+      return {
+        file: picked.file,
+        startTime: now,
+        duration: picked.duration,
+        changeTime,
+      };
+    };
+
+    // Keys of "<coalition>:<category>" whose tracks this call replaced by rotation.
+    const rotatedKeys = new Set<string>();
     const placements = targets.map((t): Placement => {
       const category = this.holds.get(t.key)!.current;
+      const trackKey = `${t.coalition}:${category}`;
       const coalitionTracks = (this.tracks[t.coalition] ??= {});
-      if (!coalitionTracks[category]) {
+      const existing = coalitionTracks[category];
+      if (!existing) {
         const picked = pickTrack(category);
         if (picked) {
-          coalitionTracks[category] = {
-            file: picked.file,
-            startTime: now,
-            duration: picked.duration,
-          };
+          coalitionTracks[category] = start(category, picked);
+        }
+      } else if (rotation && isRotated(category)) {
+        // Tracks saved before rotation existed have no change time.
+        const changeTime =
+          existing.changeTime ?? existing.startTime + rotation.minMs;
+        if (now >= changeTime) {
+          const picked = pickTrack(category, existing.file);
+          // A playlist with one track keeps playing that track.
+          const isDifferentTrack = picked && picked.file !== existing.file;
+          if (isDifferentTrack) {
+            coalitionTracks[category] = start(category, picked);
+            rotatedKeys.add(trackKey);
+          }
         }
       }
       return {
         coalition: t.coalition,
         category,
         track: coalitionTracks[category] ?? null,
+        rotated: rotatedKeys.has(trackKey),
       };
     });
 

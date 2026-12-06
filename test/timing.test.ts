@@ -9,6 +9,7 @@ const settings = {
   briefingToMissionSeconds: 8,
   upSeconds: 2,
   downSeconds: 8,
+  rotationSeconds: 15,
 };
 
 describe("crossfadeSeconds", () => {
@@ -21,8 +22,17 @@ describe("crossfadeSeconds", () => {
     ["dogfight", "mission", 8],
     ["mission", "peace", 8],
     ["mission", "briefing", 8],
+    ["mission", "mission", 2],
   ] as const)("%p to %p is %d s", (from, to, seconds) => {
-    expect(crossfadeSeconds(from, to, settings)).toBe(seconds);
+    expect(crossfadeSeconds(from, to, false, settings)).toBe(seconds);
+  });
+
+  test("a rotation uses the rotation crossfade", () => {
+    expect(crossfadeSeconds("mission", "mission", true, settings)).toBe(15);
+  });
+
+  test("the first track ignores rotation", () => {
+    expect(crossfadeSeconds(undefined, "mission", true, settings)).toBe(2);
   });
 });
 

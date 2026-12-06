@@ -1,14 +1,21 @@
 import { intensity } from "../src/dj/category";
 import type { Category, CrossfadeSettings } from "../src/protocol";
 
-/** Returns the crossfade duration in seconds for a change between categories. */
+/**
+ * Returns the crossfade duration in seconds for a track change. rotated is true if
+ * the new track replaces a long-playing track in the same category.
+ */
 export function crossfadeSeconds(
   from: Category | undefined,
   to: Category,
+  rotated: boolean,
   settings: CrossfadeSettings,
 ): number {
   if (from === undefined) {
     return settings.upSeconds;
+  }
+  if (rotated) {
+    return settings.rotationSeconds;
   }
   if (from === "briefing" && to === "mission") {
     return settings.briefingToMissionSeconds;

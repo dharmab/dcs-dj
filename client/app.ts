@@ -67,6 +67,7 @@ let crossfade: CrossfadeSettings = {
   briefingToMissionSeconds: 8,
   upSeconds: 2,
   downSeconds: 8,
+  rotationSeconds: 15,
 };
 
 function ensureAudio(): boolean {
@@ -144,6 +145,7 @@ async function playTrack(event: TrackEvent): Promise<void> {
   const fade = crossfadeSeconds(
     currentTrack?.category,
     event.category,
+    event.rotated,
     crossfade,
   );
   const previous = currentTrack;

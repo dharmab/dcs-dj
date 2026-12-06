@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { Category } from "../src/dj/category";
 import type { Player } from "../src/dj/director";
 import type { Track } from "../src/dj/playlist";
-import { type Listener, Mixer } from "../src/dj/streams";
+import { type Listener, Mixer, type TrackRotation } from "../src/dj/streams";
 
 const HOLD_MS = 30_000;
 
@@ -162,6 +162,103 @@ describe("Mixer", () => {
       coalition: "blue",
       category: "briefing",
       track: null,
+      rotated: false,
+    });
+  });
+
+  describe("mission track rotation", () => {
+    const MINUTE = 60_000;
+    const rotation = (random: number): TrackRotation => ({
+      categories: ["mission"],
+      minMs: 15 * MINUTE,
+      maxMs: 20 * MINUTE,
+      random: () => random,
+    });
+    const mission = [player("viper 1", "blue", "mission")];
+
+    test("a mission track changes at a random time in the window", () => {
+      const mixer = new Mixer();
+      const { pick } = picker();
+      const r = rotation(0.5);
+      const listeners = [personal("viper 1")];
+      const [first] = mixer.mix(listeners, mission, 0, HOLD_MS, pick, r);
+      expect(first!.track?.changeTime).toBe(17.5 * MINUTE);
+
+      const [before] = mixer.mix(
+        listeners,
+        mission,
+        17.5 * MINUTE - 1,
+        HOLD_MS,
+        pick,
+        r,
+      );
+      expect(before!.track?.file).toBe("mission-1.opus");
+      expect(before!.rotated).toBe(false);
+
+      // Both listeners on the track are told it rotated.
+      const [after, teamAfter] = mixer.mix(
+        [...listeners, team("blue")],
+        mission,
+        17.5 * MINUTE,
+        HOLD_MS,
+        pick,
+        r,
+      );
+      expect(after!.track?.file).toBe("mission-2.opus");
+      expect(after!.track?.startTime).toBe(17.5 * MINUTE);
+      expect(after!.rotated).toBe(true);
+      expect(teamAfter!.rotated).toBe(true);
+
+      const [later] = mixer.mix(
+        listeners,
+        mission,
+        18 * MINUTE,
+        HOLD_MS,
+        pick,
+        r,
+      );
+      expect(later!.rotated).toBe(false);
+    });
+
+    test("the replacement excludes the current track", () => {
+      const mixer = new Mixer();
+      const excluded: (string | undefined)[] = [];
+      const pick = (category: Category, exclude?: string): Track => {
+        excluded.push(exclude);
+        return { file: `${category}-${excluded.length}.opus`, duration: 1800 };
+      };
+      const r = rotation(0);
+      mixer.mix([personal("viper 1")], mission, 0, HOLD_MS, pick, r);
+      mixer.mix([personal("viper 1")], mission, 15 * MINUTE, HOLD_MS, pick, r);
+      expect(excluded).toEqual([undefined, "mission-1.opus"]);
+    });
+
+    test("a playlist with one track keeps playing it", () => {
+      const mixer = new Mixer();
+      const pick = (): Track => ({ file: "only.opus", duration: 1800 });
+      const r = rotation(0);
+      mixer.mix([personal("viper 1")], mission, 0, HOLD_MS, pick, r);
+      const [p] = mixer.mix(
+        [personal("viper 1")],
+        mission,
+        16 * MINUTE,
+        HOLD_MS,
+        pick,
+        r,
+      );
+      expect(p!.track?.startTime).toBe(0);
+    });
+
+    test("other categories do not change", () => {
+      const mixer = new Mixer();
+      const { pick } = picker();
+      const r = rotation(0);
+      mixer.mix([team("blue")], [], 0, HOLD_MS, pick, r);
+      const [p] = mixer.mix([team("blue")], [], 60 * MINUTE, HOLD_MS, pick, r);
+      expect(p!.track).toMatchObject({
+        file: "briefing-1.opus",
+        changeTime: null,
+      });
     });
   });
 

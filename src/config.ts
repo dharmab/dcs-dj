@@ -26,9 +26,17 @@ export interface Settings {
   helicopterGroundAglMeters: number;
 
   holdSeconds: number;
+  /**
+   * A mission track is replaced by a different track at a random time between
+   * missionTrackMinMinutes and missionTrackMaxMinutes after it starts.
+   */
+  missionTrackMinMinutes: number;
+  missionTrackMaxMinutes: number;
   crossfadeBriefingToMissionSeconds: number;
   crossfadeUpSeconds: number;
   crossfadeDownSeconds: number;
+  /** Crossfade when a mission track is replaced after missionTrackMinMinutes to missionTrackMaxMinutes. */
+  crossfadeRotationSeconds: number;
   /** Display names keyed by the soundtrack prefix in track file names. */
   soundtrackNames: Record<string, string>;
 
@@ -57,9 +65,12 @@ export const DEFAULT_SETTINGS: Settings = {
   helicopterGroundAglMeters: 3,
 
   holdSeconds: 30,
+  missionTrackMinMinutes: 15,
+  missionTrackMaxMinutes: 20,
   crossfadeBriefingToMissionSeconds: 8,
   crossfadeUpSeconds: 2,
   crossfadeDownSeconds: 8,
+  crossfadeRotationSeconds: 15,
   soundtrackNames: {
     "Ace Combat 0": "Ace Combat Zero: The Belkan War",
     "Ace Combat 4": "Ace Combat 04: Shattered Skies",
