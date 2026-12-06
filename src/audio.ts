@@ -29,7 +29,10 @@ function contentType(key: string): string | undefined {
   return undefined;
 }
 
-/** Converts a URL path below /audio/ to an object key, or undefined if the path is invalid. */
+/**
+ * Converts a URL path below /audio/ to an object key, relative to the bucket root.
+ * Returns undefined if the path is invalid or is not an audio file.
+ */
 export function audioKey(path: string): string | undefined {
   let decoded: string;
   try {
@@ -41,7 +44,8 @@ export function audioKey(path: string): string | undefined {
   const hasTraversal = segments.some(
     (s) => s === ".." || s === "." || s === "",
   );
-  return hasTraversal ? undefined : `audio/${decoded}`;
+  const isAudio = contentType(decoded) !== undefined;
+  return hasTraversal || !isAudio ? undefined : decoded;
 }
 
 export async function serveAudio(

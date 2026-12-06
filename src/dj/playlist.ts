@@ -1,5 +1,5 @@
 export interface Track {
-  /** Object key relative to the audio/ prefix in the R2 bucket. */
+  /** Object key in the R2 bucket. */
   file: string;
   /** Length in seconds, from #EXTINF, if present. */
   duration?: number;

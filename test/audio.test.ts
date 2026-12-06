@@ -9,7 +9,7 @@ import {
 const SIZE = 1000;
 const BYTES = new Uint8Array(SIZE).map((_, i) => i % 256);
 
-/** A bucket with one object, "audio/track.opus", that parses Range and If-None-Match like R2. */
+/** A bucket with one object, "track.opus", that parses Range and If-None-Match like R2. */
 function fakeBucket(): AudioBucket & { keys: string[] } {
   const keys: string[] = [];
   const object = (
@@ -40,11 +40,11 @@ function fakeBucket(): AudioBucket & { keys: string[] } {
     keys,
     async head(key) {
       keys.push(key);
-      return key === "audio/track.opus" ? object(undefined, false) : null;
+      return key === "track.opus" ? object(undefined, false) : null;
     },
     async get(key, { range, onlyIf }) {
       keys.push(key);
-      if (key !== "audio/track.opus") {
+      if (key !== "track.opus") {
         return null;
       }
       if (onlyIf.get("If-None-Match") === '"etag"') {
@@ -153,10 +153,10 @@ describe("serveAudio", () => {
   test("path traversal is rejected without reading the bucket", async () => {
     const bucket = fakeBucket();
     for (const path of [
-      "../playlists/briefing.m3u8",
-      "a/%2E%2E/b",
-      "a//b",
-      "%E0%A4%A",
+      "../track.opus",
+      "a/%2E%2E/track.opus",
+      "a//track.opus",
+      "%E0%A4%A.opus",
     ]) {
       const response = await serveAudio(request("GET"), bucket, path);
       expect(response.status).toBe(400);
@@ -167,8 +167,11 @@ describe("serveAudio", () => {
 
 describe("audioKey", () => {
   test("decodes each path segment", () => {
-    expect(audioKey("combat/two%20words.opus")).toBe(
-      "audio/combat/two words.opus",
-    );
+    expect(audioKey("combat/two%20words.opus")).toBe("combat/two words.opus");
+  });
+
+  test("rejects files that are not audio, such as playlists", () => {
+    expect(audioKey("playlists/briefing.m3u8")).toBeUndefined();
+    expect(audioKey("Briefings.fpl")).toBeUndefined();
   });
 });
