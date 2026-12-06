@@ -23,6 +23,8 @@ export interface CrossfadeSettings {
   briefingToMissionSeconds: number;
   upSeconds: number;
   downSeconds: number;
+  /** Crossfade when a long-playing track is replaced in the same category. */
+  rotationSeconds: number;
 }
 
 export type ServerMessage =
@@ -39,6 +41,8 @@ export type ServerMessage =
       startTime: number;
       /** Track length in seconds, or null if the playlist does not state it. */
       duration: number | null;
+      /** True if the track replaces a long-playing track in the same category. */
+      rotated: boolean;
       /** Track title, if a track is playing. */
       title?: string;
       /** The game soundtrack the track is from, if known. */

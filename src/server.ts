@@ -12,7 +12,12 @@ import type { Env } from "./env";
 import { CATEGORIES, type Category } from "./dj/category";
 import { Director, type Player } from "./dj/director";
 import { type Track, parsePlaylist, trackInfo } from "./dj/playlist";
-import { type Listener, Mixer, type TrackTable } from "./dj/streams";
+import {
+  type Listener,
+  Mixer,
+  type TrackRotation,
+  type TrackTable,
+} from "./dj/streams";
 import {
   IDLE,
   type LifecycleState,
@@ -218,6 +223,7 @@ export class DJServer extends DurableObject<Env> {
         briefingToMissionSeconds: settings.crossfadeBriefingToMissionSeconds,
         upSeconds: settings.crossfadeUpSeconds,
         downSeconds: settings.crossfadeDownSeconds,
+        rotationSeconds: settings.crossfadeRotationSeconds,
       },
     });
     this.send(server, { type: "players", players: this.playerSummaries() });
@@ -565,9 +571,17 @@ export class DJServer extends DurableObject<Env> {
     exclude?: WebSocket,
   ): Promise<void> {
     const playlists = await this.loadPlaylists();
-    const pickTrack = (category: Category) => {
-      const tracks = playlists.get(category) ?? [];
+    const pickTrack = (category: Category, exclude?: string) => {
+      const playlist = playlists.get(category) ?? [];
+      const others = playlist.filter((t) => t.file !== exclude);
+      const tracks = others.length > 0 ? others : playlist;
       return tracks[Math.floor(Math.random() * tracks.length)];
+    };
+    const rotation: TrackRotation = {
+      categories: ["mission"],
+      minMs: this.settings.missionTrackMinMinutes * MINUTE,
+      maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
+      random: Math.random,
     };
 
     // Everything below runs without awaiting, so evaluations cannot interleave.
@@ -594,12 +608,13 @@ export class DJServer extends DurableObject<Env> {
       now,
       holdMs,
       pickTrack,
+      rotation,
     );
     if (JSON.stringify(this.mixer.tracks) !== tracksBefore) {
       this.save();
     }
 
-    placements.forEach(({ coalition, category, track }, i) => {
+    placements.forEach(({ coalition, category, track, rotated }, i) => {
       const ws = sockets[i]!;
       const attachment = attachments[i]!;
       const url = track
@@ -623,6 +638,7 @@ export class DJServer extends DurableObject<Env> {
         url,
         startTime: track?.startTime ?? now,
         duration: track?.duration ?? null,
+        rotated,
         ...(track ? trackInfo(track.file, this.settings.soundtrackNames) : {}),
       });
     });
