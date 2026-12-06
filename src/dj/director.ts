@@ -35,8 +35,8 @@ interface PlayerState {
   /** Pilot value of the object, so a new pilot in the same object starts a new state. */
   pilot: string;
   egress: EgressTracker;
-  /** Result of this sortie's Peace roll, or undefined before the first egress. */
-  peaceRoll?: boolean | undefined;
+  /** Result of this sortie's Peace roll, or null before the first egress. */
+  peaceRoll: boolean | null;
 }
 
 export class Director {
@@ -69,15 +69,21 @@ export class Director {
     this.threats.beginFrame();
     for (const o of surroundings.aircraft) {
       const pilot = o.pilot;
-      const callsign =
-        pilot === undefined ? undefined : parsePilotCallsign(pilot);
-      if (pilot === undefined || callsign === undefined) {
+      if (pilot === undefined) {
+        continue;
+      }
+      const callsign = parsePilotCallsign(pilot);
+      if (callsign === undefined) {
         continue;
       }
       seen.add(o.id);
       let state = this.states.get(o.id);
       if (!state || state.pilot !== pilot) {
-        state = { pilot, egress: new EgressTracker(this.settings) };
+        state = {
+          pilot,
+          egress: new EgressTracker(this.settings),
+          peaceRoll: null,
+        };
         this.states.set(o.id, state);
       }
 
@@ -89,10 +95,9 @@ export class Director {
       if (isParked(o)) {
         // Landing ends the sortie.
         category = "briefing";
-        state.peaceRoll = undefined;
+        state.peaceRoll = null;
       } else {
-        const isFirstEgressOfSortie =
-          egressing && state.peaceRoll === undefined;
+        const isFirstEgressOfSortie = egressing && state.peaceRoll === null;
         if (isFirstEgressOfSortie) {
           state.peaceRoll = this.random() < this.settings.peaceProbability;
         }

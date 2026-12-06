@@ -158,9 +158,9 @@ describe("parsePlaylist", () => {
     );
     expect(tracks).toEqual([
       { file: "Briefing One.opus", duration: 1800 },
-      { file: "two words.opus", duration: undefined },
-      { file: "three.opus", duration: undefined },
-      { file: "briefing/four.opus", duration: undefined },
+      { file: "two words.opus", duration: null },
+      { file: "three.opus", duration: null },
+      { file: "briefing/four.opus", duration: null },
     ]);
   });
 });

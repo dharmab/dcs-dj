@@ -39,20 +39,30 @@ import {
 } from "./tacview/handshake";
 
 interface PersistedState {
-  serverId?: string | undefined;
+  /** Saved state with a different version is discarded on load. */
+  version: typeof STATE_VERSION;
+  serverId: string;
   lifecycle: LifecycleState;
   tracks: TrackTable;
 }
 
 interface Attachment {
-  selection?: Selection;
-  /** Coalition of the selected player when last seen. */
-  lastCoalition?: Coalition | undefined;
+  /** The listener's stream, or null until the listener selects one. */
+  selection: Selection | null;
+  /** Coalition of the selected player when last seen, or neutral if never seen. */
+  lastCoalition: Coalition;
   /** Identifies the last track event sent, to avoid sending duplicates. */
-  sent?: string | undefined;
+  sent: string | null;
 }
 
+const NEW_ATTACHMENT: Attachment = {
+  selection: null,
+  lastCoalition: "neutral",
+  sent: null,
+};
+
 const STATE_KEY = "state";
+const STATE_VERSION = 2;
 const TICK_MS = 1000;
 const CONNECT_TIMEOUT_MS = 15_000;
 /** Close the Tacview connection if no data arrives for this long. */
@@ -83,8 +93,13 @@ export class DJServer extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<PersistedState>(STATE_KEY);
-      if (saved) {
-        this.serverIdValue = saved.serverId;
+      if (!saved) {
+        return;
+      }
+      // Every version stores the server ID.
+      this.serverIdValue = saved.serverId;
+      const isCurrentVersion = saved.version === STATE_VERSION;
+      if (isCurrentVersion) {
         this.lifecycle = saved.lifecycle;
         this.mixer = new Mixer(saved.tracks);
       }
@@ -104,7 +119,8 @@ export class DJServer extends DurableObject<Env> {
 
   private save(): void {
     const state: PersistedState = {
-      serverId: this.serverIdValue,
+      version: STATE_VERSION,
+      serverId: this.serverId,
       lifecycle: this.lifecycle,
       tracks: this.mixer.tracks,
     };
@@ -192,7 +208,7 @@ export class DJServer extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({} satisfies Attachment);
+    server.serializeAttachment(NEW_ATTACHMENT);
 
     const settings = this.settings;
     this.send(server, {
@@ -237,9 +253,9 @@ export class DJServer extends DurableObject<Env> {
         const attachment = this.attachment(ws);
         attachment.selection = message.selection;
         if (message.selection.kind === "personal") {
-          attachment.lastCoalition = message.selection.coalition;
+          attachment.lastCoalition = message.selection.coalition ?? "neutral";
         }
-        attachment.sent = undefined;
+        attachment.sent = null;
         ws.serializeAttachment(attachment);
         await this.evaluateStreams(Date.now(), false);
         break;
@@ -279,7 +295,8 @@ export class DJServer extends DurableObject<Env> {
   }
 
   private attachment(ws: WebSocket): Attachment {
-    return (ws.deserializeAttachment() as Attachment | null) ?? {};
+    const saved = ws.deserializeAttachment() as Partial<Attachment> | null;
+    return { ...NEW_ATTACHMENT, ...saved };
   }
 
   private send(ws: WebSocket, message: ServerMessage): void {
@@ -605,7 +622,7 @@ export class DJServer extends DurableObject<Env> {
         category,
         url,
         startTime: track?.startTime ?? now,
-        duration: track?.duration,
+        duration: track?.duration ?? null,
         ...(track ? trackInfo(track.file, this.settings.soundtrackNames) : {}),
       });
     });
