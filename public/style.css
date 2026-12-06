@@ -388,5 +388,61 @@ input.menu-item {
 }
 
 .volume input {
-  accent-color: var(--fill);
+  height: 1.2rem;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.volume input::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--line);
+}
+
+.volume input::-moz-range-track {
+  height: 2px;
+  background: var(--line);
+}
+
+.volume input::-webkit-slider-thumb {
+  width: 4px;
+  height: 1.1rem;
+  margin-top: calc(1px - 0.55rem);
+  border: none;
+  border-radius: 0;
+  background: var(--fill);
+  box-shadow: 0 0 6px rgb(94 196 136 / 50%);
+  appearance: none;
+}
+
+.volume input::-moz-range-thumb {
+  width: 4px;
+  height: 1.1rem;
+  border: none;
+  border-radius: 0;
+  background: var(--fill);
+  box-shadow: 0 0 6px rgb(94 196 136 / 50%);
+}
+
+.volume input:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 2px;
+}
+
+.play {
+  min-width: 7rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--line);
+  background: rgb(4 12 10 / 70%);
+  color: var(--text);
+  font: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.play:hover,
+.play:focus-visible {
+  border-color: var(--text);
+  outline: none;
 }

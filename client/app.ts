@@ -87,6 +87,7 @@ function ensureAudio(): boolean {
       deck.gain.connect(analyser);
     }
     attachAnalyser(analyser);
+    audioContext.addEventListener("statechange", updatePlayButton);
   }
   if (audioContext.state === "suspended") {
     void audioContext.resume();
@@ -137,7 +138,6 @@ async function playTrack(event: TrackEvent): Promise<void> {
   }
   if (!audioContext || audioContext.state !== "running") {
     pendingTrack = event;
-    playButton.hidden = false;
     return;
   }
   const generation = ++trackGeneration;
@@ -231,15 +231,33 @@ function startAudio(): void {
     void audioContext?.resume().then(startAudio);
     return;
   }
-  playButton.hidden = true;
   const track = pendingTrack;
   pendingTrack = undefined;
   if (track) {
     void playTrack(track);
+  } else {
+    // The decks kept running while the context was suspended.
+    correctDrift();
   }
 }
 
-playButton.addEventListener("click", startAudio);
+function pauseAudio(): void {
+  void audioContext?.suspend();
+}
+
+function updatePlayButton(): void {
+  const isPlaying = audioContext?.state === "running";
+  playButton.textContent = isPlaying ? "❚❚ Pause" : "▶︎ Play";
+}
+
+playButton.addEventListener("click", () => {
+  const isPlaying = audioContext?.state === "running";
+  if (isPlaying) {
+    pauseAudio();
+  } else {
+    startAudio();
+  }
+});
 volumeInput.addEventListener("input", () => {
   if (master) {
     master.gain.value = Number(volumeInput.value);
@@ -461,7 +479,6 @@ loginForm.addEventListener("submit", async (e) => {
 
 function startApp(): void {
   appSection.hidden = false;
-  playButton.hidden = false;
   render();
   connect();
 }
