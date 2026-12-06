@@ -39,7 +39,7 @@ import {
 } from "./tacview/handshake";
 
 interface PersistedState {
-  serverId?: string;
+  serverId?: string | undefined;
   lifecycle: LifecycleState;
   tracks: TrackTable;
 }
@@ -47,9 +47,9 @@ interface PersistedState {
 interface Attachment {
   selection?: Selection;
   /** Coalition of the selected player when last seen. */
-  lastCoalition?: Coalition;
+  lastCoalition?: Coalition | undefined;
   /** Identifies the last track event sent, to avoid sending duplicates. */
-  sent?: string;
+  sent?: string | undefined;
 }
 
 const STATE_KEY = "state";
@@ -62,18 +62,18 @@ const CLIENT_NAME = "DCS DJ";
 const MINUTE = 60_000;
 
 export class DJServer extends DurableObject<Env> {
-  private serverIdValue?: string;
+  private serverIdValue: string | undefined;
   private lifecycle: LifecycleState = IDLE;
   private mixer = new Mixer();
 
-  private socket?: Socket;
+  private socket: Socket | undefined;
   private connected = false;
   private hashAlgorithm: HashAlgorithm = "CRC-64/WE";
   private world = new AcmiState();
   private director?: Director;
   private players: Player[] = [];
   private playersJson = "[]";
-  private tickTimer?: ReturnType<typeof setInterval>;
+  private tickTimer: ReturnType<typeof setInterval> | undefined;
   private playlists = new Map<
     Category,
     { tracks: Track[]; loadedAt: number }

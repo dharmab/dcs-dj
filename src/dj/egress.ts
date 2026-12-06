@@ -38,9 +38,12 @@ interface DistanceReading {
 
 /** Tracks the distance from one player to the nearest hostile object over time. */
 export class EgressTracker {
+  private settings: EgressSettings;
   private readings: DistanceReading[] = [];
 
-  constructor(private settings: EgressSettings) {}
+  constructor(settings: EgressSettings) {
+    this.settings = settings;
+  }
 
   /** Records the current distance and returns whether the player is egressing. */
   update(

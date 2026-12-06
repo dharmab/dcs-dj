@@ -20,10 +20,13 @@ export type ThreatSettings = Pick<
  * Call beginFrame() before checking players and endFrame() after, once per evaluation.
  */
 export class ThreatAssessor {
+  private settings: ThreatSettings;
   private wvrPairs = new Set<string>();
   private nextPairs = new Set<string>();
 
-  constructor(private settings: ThreatSettings) {}
+  constructor(settings: ThreatSettings) {
+    this.settings = settings;
+  }
 
   beginFrame(): void {
     this.nextPairs = new Set();

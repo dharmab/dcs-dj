@@ -36,17 +36,18 @@ interface PlayerState {
   pilot: string;
   egress: EgressTracker;
   /** Result of this sortie's Peace roll, or undefined before the first egress. */
-  peaceRoll?: boolean;
+  peaceRoll?: boolean | undefined;
 }
 
 export class Director {
+  private settings: DirectorSettings;
+  private random: () => number;
   private threats: ThreatAssessor;
   private states = new Map<string, PlayerState>();
 
-  constructor(
-    private settings: DirectorSettings,
-    private random: () => number = Math.random,
-  ) {
+  constructor(settings: DirectorSettings, random: () => number = Math.random) {
+    this.settings = settings;
+    this.random = random;
     this.threats = new ThreatAssessor(settings);
   }
 
