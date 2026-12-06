@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "bun@1.4.5",
   "scripts": {
-    "build": "bun build client/app.ts --outdir public --target browser --minify --sourcemap=linked",
+    "build": "bun build client/app.ts client/backdrop.ts --outdir public --target browser --minify --sourcemap=linked",
     "types": "wrangler types src/worker-runtime.d.ts --include-env=false && bun fmt src/worker-runtime.d.ts",
     "typecheck": "bun check --no-script -p src && bun check --no-script -p client && bun check --no-script -p test && bun check --no-script -p scripts",
     "test": "bun test",

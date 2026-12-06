@@ -29,9 +29,14 @@
     // TACVIEW_PASSWORD_<ID>. <ID> is the server ID in uppercase with "-" replaced by "_".
     "SERVERS": {
       // DCS server dcs.8492sqdn.net
-      "8492sqdn": { "tacviewHost": "acmi.8492sqdn.net", "tacviewPort": 42674 },
+      "8492sqdn": {
+        "name": "8492sqdn.net",
+        "tacviewHost": "acmi.8492sqdn.net",
+        "tacviewPort": 42674,
+      },
       // Lima Kilo's Flashpoint Levant server
       "flashpoint-levant": {
+        "name": "Flashpoint Levant",
         "tacviewHost": "eu.limakilo.net",
         "tacviewPort": 42674,
       },

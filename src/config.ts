@@ -67,6 +67,8 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export interface ServerConfig {
+  /** Name shown in the server list. Defaults to the server ID. */
+  name?: string;
   tacviewHost: string;
   tacviewPort: number;
   settings?: Partial<Settings>;
@@ -96,6 +98,20 @@ export function getServerConfig(
     return undefined;
   }
   return objectVar(env.SERVERS)?.[serverId];
+}
+
+export interface ServerListing {
+  id: string;
+  name: string;
+}
+
+/** Returns every configured server with a valid ID, sorted by name. */
+export function listServers(env: ConfigEnv): ServerListing[] {
+  const servers = objectVar(env.SERVERS) ?? {};
+  return Object.entries(servers)
+    .filter(([id]) => SERVER_ID_PATTERN.test(id))
+    .map(([id, config]) => ({ id, name: config.name ?? id }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function getSettings(env: ConfigEnv, serverId: string): Settings {

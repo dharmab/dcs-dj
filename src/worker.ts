@@ -1,7 +1,8 @@
 import { serveAudio } from "./audio";
 import { cookieName, readCookie, verifyToken } from "./auth";
-import { getAccessPassword, getServerConfig } from "./config";
+import { getAccessPassword, getServerConfig, listServers } from "./config";
 import type { Env } from "./env";
+import { renderServerList } from "./home";
 
 export { DJServer } from "./server";
 
@@ -24,8 +25,8 @@ export default {
     const match = /^\/s\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (!match) {
       if (url.pathname === "/") {
-        return new Response("DCS DJ. Open /s/<server-id>/ to listen.", {
-          status: 200,
+        return new Response(renderServerList(listServers(env)), {
+          headers: { "Content-Type": "text/html; charset=utf-8" },
         });
       }
       return env.ASSETS.fetch(request);
