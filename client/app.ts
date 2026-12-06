@@ -36,7 +36,7 @@ const categoryLabel = $<HTMLDivElement>("category");
 const trackTitleLabel = $<HTMLDivElement>("track-title");
 const trackSoundtrackLabel = $<HTMLDivElement>("track-soundtrack");
 const noPlayers = $<HTMLParagraphElement>("no-players");
-$<HTMLSpanElement>("server-name").textContent = serverId;
+// The Worker fills in the server name when it serves the page.
 
 // ------------------------------------------------------------------ Clock
 

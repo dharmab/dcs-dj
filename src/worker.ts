@@ -34,14 +34,27 @@ export default {
 
     const serverId = match[1]!;
     const rest = match[2] ?? "";
-    if (!getServerConfig(env, serverId)) {
+    const config = getServerConfig(env, serverId);
+    if (!config) {
       return new Response("Unknown server.", { status: 404 });
     }
     if (rest === "") {
       return Response.redirect(new URL(`/s/${serverId}/`, url).toString(), 302);
     }
     if (rest === "/") {
-      return env.ASSETS.fetch(new Request(new URL("/", url), request));
+      const page = await env.ASSETS.fetch(
+        new Request(new URL("/", url), request),
+      );
+      const name = config.name ?? serverId;
+      // HTMLRewriter escapes text set with setInnerContent.
+      return new HTMLRewriter()
+        .on("#server-name", {
+          element: (e) => void e.setInnerContent(name),
+        })
+        .on("title", {
+          element: (e) => void e.setInnerContent(`DCS DJ ${name}`),
+        })
+        .transform(page);
     }
 
     const stub = env.SERVER.get(env.SERVER.idFromName(serverId));
