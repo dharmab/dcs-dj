@@ -196,7 +196,23 @@ h1 {
   letter-spacing: 0.15em;
   text-align: center;
   text-transform: uppercase;
+  text-decoration: none;
   cursor: pointer;
+}
+
+/* ------------------------------------------------------------ Server list */
+
+.server-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.center {
+  text-align: center;
 }
 
 input.menu-item {
