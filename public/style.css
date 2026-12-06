@@ -6,6 +6,11 @@
   font-family: system-ui, sans-serif;
 }
 
+/* Elements with the hidden attribute stay hidden even if a rule sets their display. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0 auto;
   max-width: 52rem;
