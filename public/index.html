@@ -7,23 +7,12 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <svg class="tree tree-left" viewBox="0 0 220 160" aria-hidden="true">
-      <path
-        d="M0 24 H220 M200 24 V44 H150 V60 M150 44 H96 V70 M96 70 H40 V96 M40 96 H8 V112"
-      />
-      <rect x="194" y="44" width="12" height="7" />
-      <rect x="194" y="53" width="12" height="7" />
-      <rect x="144" y="60" width="12" height="7" />
-      <rect x="144" y="69" width="12" height="7" />
-      <rect x="144" y="78" width="12" height="7" />
-      <rect x="90" y="70" width="12" height="7" />
-      <rect x="90" y="79" width="12" height="7" />
-      <rect x="34" y="96" width="12" height="7" />
-      <rect x="34" y="105" width="12" height="7" />
-      <rect x="34" y="114" width="12" height="7" />
-      <rect x="34" y="123" width="12" height="7" />
-      <rect x="2" y="112" width="12" height="7" />
-    </svg>
+    <div class="backdrop" aria-hidden="true">
+      <div class="panel panel-far"></div>
+      <canvas id="wave-far" class="wave wave-far"></canvas>
+      <div class="panel panel-near"></div>
+      <canvas id="wave-near" class="wave wave-near"></canvas>
+    </div>
 
     <header class="topbar">
       <h1>DCS DJ <span id="server-name"></span></h1>

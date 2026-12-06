@@ -8,6 +8,7 @@ import type {
   Selection,
   ServerMessage,
 } from "../src/protocol";
+import { attachAnalyser } from "./backdrop";
 import { crossfadeSeconds, loopDistance, trackPosition } from "./timing";
 
 /** Number of pings sent to measure the offset from the server clock. */
@@ -75,12 +76,18 @@ function ensureAudio(): boolean {
     master = audioContext.createGain();
     master.gain.value = Number(volumeInput.value);
     master.connect(audioContext.destination);
+    // The background visuals read the mix before the volume control.
+    const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.85;
     for (const deck of decks) {
       const source = audioContext.createMediaElementSource(deck.el);
       deck.gain = audioContext.createGain();
       deck.gain.gain.value = 0;
       source.connect(deck.gain).connect(master);
+      deck.gain.connect(analyser);
     }
+    attachAnalyser(analyser);
   }
   if (audioContext.state === "suspended") {
     void audioContext.resume();

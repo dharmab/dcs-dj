@@ -81,6 +81,8 @@ body::after {
 /* ------------------------------------------------------------ Top bar */
 
 .topbar {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -102,26 +104,66 @@ h1 {
   font-size: 0.8rem;
 }
 
-/* ------------------------------------------------------------ Decorative trees */
+/* ------------------------------------------------------------ Backdrop */
 
-.tree {
+/* Layers of blurred interface behind the page. Layers further back are more blurred. */
+.backdrop {
   position: fixed;
-  top: 2.6rem;
-  width: min(26vw, 22rem);
-  fill: none;
-  stroke: var(--line-dim);
-  stroke-width: 1;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  /* A faint dot grid on the flat background. */
+  background-image: radial-gradient(
+    circle,
+    rgb(94 196 136 / 14%) 1px,
+    transparent 1.5px
+  );
+  background-size: 48px 48px;
 }
 
-.tree-left {
-  left: 0;
+.wave {
+  position: absolute;
+  left: -10%;
+  width: 120%;
 }
 
-@media (max-width: 60rem) {
-  .tree {
-    display: none;
-  }
+.wave-far {
+  top: 18%;
+  height: 60%;
+  opacity: 0.22;
+  filter: blur(18px);
+}
+
+.wave-near {
+  top: 30%;
+  height: 40%;
+  opacity: 0.3;
+  filter: blur(4px);
+}
+
+.panel {
+  position: absolute;
+  border: 1px solid var(--line);
+}
+
+.panel-far {
+  top: 14%;
+  right: 6%;
+  width: 30%;
+  height: 46%;
+  opacity: 0.25;
+  filter: blur(10px);
+  background: rgb(94 196 136 / 6%);
+}
+
+.panel-near {
+  top: 52%;
+  left: 5%;
+  width: 22%;
+  height: 30%;
+  opacity: 0.3;
+  filter: blur(3px);
 }
 
 /* ------------------------------------------------------------ Menu */
