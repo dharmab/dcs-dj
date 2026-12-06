@@ -38,7 +38,7 @@ export type ServerMessage =
       /** Server time in milliseconds when position 0 of the track played. */
       startTime: number;
       /** Track length in seconds, if the playlist states it. */
-      duration?: number;
+      duration?: number | undefined;
       /** Track title, if a track is playing. */
       title?: string;
       /** The game soundtrack the track is from, if known. */

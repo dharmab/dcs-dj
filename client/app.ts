@@ -1,5 +1,4 @@
 import type {
-  Category,
   ClientMessage,
   Coalition,
   ConnectionStatus,
@@ -289,7 +288,7 @@ function render(): void {
   )) {
     const isSelected =
       selection?.kind === "team" &&
-      selection.coalition === button.dataset.coalition;
+      selection.coalition === button.dataset["coalition"];
     button.classList.toggle("selected", isSelected);
   }
   noPlayers.hidden = players.length > 0;
@@ -329,7 +328,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
   "button.team",
 )) {
   button.addEventListener("click", () =>
-    select({ kind: "team", coalition: button.dataset.coalition as Coalition }),
+    select({
+      kind: "team",
+      coalition: button.dataset["coalition"] as Coalition,
+    }),
   );
 }
 

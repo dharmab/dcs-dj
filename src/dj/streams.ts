@@ -40,7 +40,7 @@ export function teamCategory(
 /** Delays changes to lower-intensity categories until they have held for the hold time. */
 export class HeldCategory {
   current: Category;
-  private candidate?: Category;
+  private candidate: Category | undefined;
   private candidateSince = 0;
 
   constructor(initial: Category = "briefing") {
@@ -76,7 +76,7 @@ export interface CurrentTrack {
   file: string;
   /** Server time in milliseconds when position 0 of the track played. */
   startTime: number;
-  duration?: number;
+  duration?: number | undefined;
 }
 
 /** Each coalition's current track per category. */
@@ -87,14 +87,14 @@ export type TrackTable = Partial<
 export interface Listener {
   selection: Selection;
   /** Coalition of the selected player when last seen. */
-  lastCoalition?: Coalition;
+  lastCoalition?: Coalition | undefined;
 }
 
 export interface Placement {
   coalition: Coalition;
   category: Category;
   /** Undefined if the category's playlist is empty. */
-  track?: CurrentTrack;
+  track?: CurrentTrack | undefined;
 }
 
 interface StreamTarget {
@@ -124,9 +124,12 @@ function resolveStream(listener: Listener, players: Player[]): StreamTarget {
 
 /** Applies hold times to each stream and assigns each coalition one track per category. */
 export class Mixer {
+  tracks: TrackTable;
   private holds = new Map<string, HeldCategory>();
 
-  constructor(public tracks: TrackTable = {}) {}
+  constructor(tracks: TrackTable = {}) {
+    this.tracks = tracks;
+  }
 
   reset(): void {
     this.holds.clear();

@@ -4,8 +4,14 @@
 export interface AudioObject {
   size: number;
   httpEtag: string;
-  range?: { offset?: number; length?: number; suffix?: number };
-  body?: ReadableStream;
+  range?:
+    | {
+        offset?: number | undefined;
+        length?: number | undefined;
+        suffix?: number | undefined;
+      }
+    | undefined;
+  body?: ReadableStream | undefined;
   writeHttpMetadata(headers: Headers): void;
 }
 

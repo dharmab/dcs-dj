@@ -15,15 +15,15 @@ export type Mode = "idle" | "active" | "polling" | "stopped";
 export interface LifecycleState {
   mode: Mode;
   /** In active mode, when the player count last became zero. */
-  noPlayersSince?: number;
+  noPlayersSince?: number | undefined;
   /** In polling mode, when polling started. */
-  pollingSince?: number;
+  pollingSince?: number | undefined;
   /** In polling mode, when the next check for players starts. */
-  nextPollAt?: number;
+  nextPollAt?: number | undefined;
   /** In polling mode, when the current check for players started. Set while the connection is open. */
-  probeStartedAt?: number;
+  probeStartedAt?: number | undefined;
   /** When the last listener disconnected. */
-  lastListenerLeftAt?: number;
+  lastListenerLeftAt?: number | undefined;
 }
 
 export type LifecycleSettings = Pick<
