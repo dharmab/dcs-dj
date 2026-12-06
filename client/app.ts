@@ -1,0 +1,466 @@
+import type {
+  Category,
+  ClientMessage,
+  Coalition,
+  ConnectionStatus,
+  CrossfadeSettings,
+  PlayerSummary,
+  Selection,
+  ServerMessage,
+} from "../src/protocol";
+import { crossfadeSeconds, loopDistance, trackPosition } from "./timing";
+
+/** Number of pings sent to measure the offset from the server clock. */
+const CLOCK_SYNC_PINGS = 5;
+/** Seek if playback drifts from the server position by more than this many seconds. */
+const MAX_DRIFT_SECONDS = 1.5;
+const DRIFT_CHECK_MS = 15_000;
+
+const serverId = location.pathname.split("/")[2] ?? "";
+const storageKey = `dcs-dj:${serverId}:selection`;
+
+const $ = <T extends HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+const loginForm = $<HTMLFormElement>("login");
+const passwordInput = $<HTMLInputElement>("password");
+const loginError = $<HTMLParagraphElement>("login-error");
+const appSection = $<HTMLElement>("app");
+const statusLabel = $<HTMLSpanElement>("status");
+const stoppedNotice = $<HTMLElement>("stopped");
+const resumeButton = $<HTMLButtonElement>("resume");
+const playButton = $<HTMLButtonElement>("play");
+const volumeInput = $<HTMLInputElement>("volume");
+const selectionLabel = $<HTMLDivElement>("selection-label");
+const categoryLabel = $<HTMLDivElement>("category");
+const noPlayers = $<HTMLParagraphElement>("no-players");
+$<HTMLSpanElement>("server-name").textContent = serverId;
+
+// ------------------------------------------------------------------ Clock
+
+/** Server time minus local time, in milliseconds. */
+let clockOffset = 0;
+let bestRoundTrip = Infinity;
+const serverNow = () => Date.now() + clockOffset;
+
+// ------------------------------------------------------------------ Audio
+
+interface Deck {
+  el: HTMLAudioElement;
+  gain?: GainNode;
+}
+
+interface TrackEvent {
+  category: Category;
+  url: string | null;
+  startTime: number;
+  duration?: number;
+}
+
+let audioContext: AudioContext | undefined;
+let master: GainNode | undefined;
+const decks: [Deck, Deck] = [
+  { el: $<HTMLAudioElement>("deck-a") },
+  { el: $<HTMLAudioElement>("deck-b") },
+];
+let activeDeck = 0;
+let currentTrack: TrackEvent | undefined;
+let pendingTrack: TrackEvent | undefined;
+let trackGeneration = 0;
+let crossfade: CrossfadeSettings = {
+  briefingToMissionSeconds: 8,
+  upSeconds: 2,
+  downSeconds: 8,
+};
+
+function ensureAudio(): boolean {
+  if (!audioContext) {
+    audioContext = new AudioContext();
+    master = audioContext.createGain();
+    master.gain.value = Number(volumeInput.value);
+    master.connect(audioContext.destination);
+    for (const deck of decks) {
+      const source = audioContext.createMediaElementSource(deck.el);
+      deck.gain = audioContext.createGain();
+      deck.gain.gain.value = 0;
+      source.connect(deck.gain).connect(master);
+    }
+  }
+  if (audioContext.state === "suspended") {
+    void audioContext.resume();
+  }
+  return audioContext.state === "running";
+}
+
+function positionOf(event: TrackEvent, duration: number): number {
+  return trackPosition(event.startTime, serverNow(), duration);
+}
+
+function waitForMetadata(el: HTMLAudioElement): Promise<void> {
+  if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    el.addEventListener("loadedmetadata", () => resolve(), { once: true });
+    el.addEventListener(
+      "error",
+      () => reject(new Error(`cannot load ${el.src}`)),
+      { once: true },
+    );
+  });
+}
+
+function trackDuration(
+  event: TrackEvent,
+  el: HTMLAudioElement,
+): number | undefined {
+  if (event.duration) {
+    return event.duration;
+  }
+  return Number.isFinite(el.duration) && el.duration > 0
+    ? el.duration
+    : undefined;
+}
+
+async function playTrack(event: TrackEvent): Promise<void> {
+  categoryLabel.textContent = event.category;
+  const sameTrack =
+    currentTrack?.url === event.url &&
+    currentTrack?.startTime === event.startTime;
+  if (sameTrack) {
+    currentTrack = event;
+    return;
+  }
+  if (!audioContext || audioContext.state !== "running") {
+    pendingTrack = event;
+    playButton.hidden = false;
+    return;
+  }
+  const generation = ++trackGeneration;
+  const fade = crossfadeSeconds(
+    currentTrack?.category,
+    event.category,
+    crossfade,
+  );
+  const previous = currentTrack;
+  currentTrack = event;
+
+  const outgoing = decks[activeDeck]!;
+  const incoming = decks[1 - activeDeck]!;
+  const now = audioContext.currentTime;
+
+  if (event.url === null) {
+    fadeTo(outgoing, 0, now, fade);
+    return;
+  }
+
+  incoming.el.src = event.url;
+  try {
+    await waitForMetadata(incoming.el);
+  } catch (err) {
+    console.error(err);
+    currentTrack = previous;
+    return;
+  }
+  if (generation !== trackGeneration) {
+    return;
+  }
+  const duration = trackDuration(event, incoming.el);
+  if (duration) {
+    incoming.el.currentTime = positionOf(event, duration);
+  }
+  try {
+    await incoming.el.play();
+  } catch (err) {
+    console.error(err);
+    return;
+  }
+  if (generation !== trackGeneration) {
+    return;
+  }
+  const start = audioContext.currentTime;
+  fadeTo(incoming, 1, start, fade);
+  fadeTo(outgoing, 0, start, fade);
+  activeDeck = 1 - activeDeck;
+  setTimeout(
+    () => {
+      if (generation === trackGeneration) {
+        outgoing.el.pause();
+      }
+    },
+    fade * 1000 + 100,
+  );
+}
+
+function fadeTo(
+  deck: Deck,
+  target: number,
+  start: number,
+  seconds: number,
+): void {
+  const gain = deck.gain!.gain;
+  gain.cancelScheduledValues(start);
+  gain.setValueAtTime(gain.value, start);
+  gain.linearRampToValueAtTime(target, start + Math.max(seconds, 0.05));
+}
+
+function correctDrift(): void {
+  const event = currentTrack;
+  const el = decks[activeDeck]!.el;
+  if (!event || event.url === null || el.paused) {
+    return;
+  }
+  const duration = trackDuration(event, el);
+  if (!duration) {
+    return;
+  }
+  const expected = positionOf(event, duration);
+  if (loopDistance(expected, el.currentTime, duration) > MAX_DRIFT_SECONDS) {
+    el.currentTime = expected;
+  }
+}
+setInterval(correctDrift, DRIFT_CHECK_MS);
+
+function startAudio(): void {
+  if (!ensureAudio()) {
+    // resume() is asynchronous; try again once it settles.
+    void audioContext?.resume().then(startAudio);
+    return;
+  }
+  playButton.hidden = true;
+  const track = pendingTrack;
+  pendingTrack = undefined;
+  if (track) {
+    void playTrack(track);
+  }
+}
+
+playButton.addEventListener("click", startAudio);
+volumeInput.addEventListener("input", () => {
+  if (master) {
+    master.gain.value = Number(volumeInput.value);
+  }
+  localStorage.setItem("dcs-dj:volume", volumeInput.value);
+});
+volumeInput.value = localStorage.getItem("dcs-dj:volume") ?? volumeInput.value;
+
+// ------------------------------------------------------------------ Selection and players
+
+let selection: Selection | undefined = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey) ?? "null") ?? undefined;
+  } catch {
+    return undefined;
+  }
+})();
+let players: PlayerSummary[] = [];
+
+function select(next: Selection): void {
+  selection = next;
+  localStorage.setItem(storageKey, JSON.stringify(next));
+  send({ type: "select", selection: next });
+  startAudio();
+  render();
+}
+
+function describeSelection(): string {
+  if (!selection) {
+    return "None selected";
+  }
+  if (selection.kind === "team") {
+    return `${selection.coalition === "red" ? "Red" : "Blue"} team`;
+  }
+  const callsign = selection.callsign;
+  const player = players.find((p) => p.callsign === callsign);
+  return player
+    ? `${player.pilot} (${player.aircraft})`
+    : `${callsign} (disconnected)`;
+}
+
+function render(): void {
+  selectionLabel.textContent = describeSelection();
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "button.team",
+  )) {
+    const isSelected =
+      selection?.kind === "team" &&
+      selection.coalition === button.dataset.coalition;
+    button.classList.toggle("selected", isSelected);
+  }
+  noPlayers.hidden = players.length > 0;
+  for (const coalition of ["red", "blue", "neutral"] as Coalition[]) {
+    const list = $<HTMLUListElement>(`players-${coalition}`);
+    list.replaceChildren(
+      ...players
+        .filter((p) => p.coalition === coalition)
+        .map((p) => {
+          const item = document.createElement("li");
+          const button = document.createElement("button");
+          button.type = "button";
+          const isSelected =
+            selection?.kind === "personal" && selection.callsign === p.callsign;
+          button.classList.toggle("selected", isSelected);
+          const pilot = document.createElement("span");
+          pilot.textContent = p.pilot;
+          const aircraft = document.createElement("span");
+          aircraft.className = "aircraft";
+          aircraft.textContent = p.aircraft;
+          button.append(pilot, aircraft);
+          button.addEventListener("click", () =>
+            select({
+              kind: "personal",
+              callsign: p.callsign,
+              coalition: p.coalition,
+            }),
+          );
+          item.append(button);
+          return item;
+        }),
+    );
+  }
+}
+
+for (const button of document.querySelectorAll<HTMLButtonElement>(
+  "button.team",
+)) {
+  button.addEventListener("click", () =>
+    select({ kind: "team", coalition: button.dataset.coalition as Coalition }),
+  );
+}
+
+// ------------------------------------------------------------------ Status
+
+const STATUS_TEXT: Record<ConnectionStatus, string> = {
+  connecting: "Connecting to server…",
+  connected: "Connected",
+  reconnecting: "Reconnecting to server…",
+  waiting: "No players on server. Checking periodically.",
+  stopped: "No players on server",
+  idle: "Idle",
+};
+let status: ConnectionStatus = "idle";
+
+function setStatus(next: ConnectionStatus): void {
+  status = next;
+  statusLabel.textContent = STATUS_TEXT[next];
+  stoppedNotice.hidden = next !== "stopped";
+}
+
+resumeButton.addEventListener("click", () => send({ type: "resume" }));
+document.addEventListener("visibilitychange", () => {
+  const isVisible = document.visibilityState === "visible";
+  if (isVisible && status === "stopped") {
+    send({ type: "resume" });
+  }
+});
+
+// ------------------------------------------------------------------ WebSocket
+
+let socket: WebSocket | undefined;
+let reconnectDelay = 1000;
+
+function send(message: ClientMessage): void {
+  if (socket?.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify(message));
+  }
+}
+
+function handle(message: ServerMessage): void {
+  switch (message.type) {
+    case "hello":
+      crossfade = message.crossfade;
+      clockOffset = message.serverTime - Date.now();
+      bestRoundTrip = Infinity;
+      for (let i = 0; i < CLOCK_SYNC_PINGS; i++) {
+        setTimeout(
+          () => send({ type: "ping", clientTime: Date.now() }),
+          i * 200,
+        );
+      }
+      break;
+    case "pong": {
+      const now = Date.now();
+      const roundTrip = now - message.clientTime;
+      if (roundTrip < bestRoundTrip) {
+        bestRoundTrip = roundTrip;
+        clockOffset = message.serverTime - (message.clientTime + roundTrip / 2);
+      }
+      break;
+    }
+    case "status":
+      setStatus(message.status);
+      break;
+    case "players":
+      players = message.players;
+      render();
+      break;
+    case "track":
+      void playTrack(message);
+      break;
+  }
+}
+
+function connect(): void {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  socket = new WebSocket(`${scheme}://${location.host}/s/${serverId}/ws`);
+  socket.addEventListener("open", () => {
+    reconnectDelay = 1000;
+    if (selection) {
+      send({ type: "select", selection });
+    }
+  });
+  socket.addEventListener("message", (e) =>
+    handle(JSON.parse(e.data as string) as ServerMessage),
+  );
+  socket.addEventListener("close", async () => {
+    socket = undefined;
+    statusLabel.textContent = "Disconnected. Reconnecting…";
+    const session = await fetch(`/s/${serverId}/session`);
+    if (session.status === 401) {
+      showLogin();
+      return;
+    }
+    setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
+  });
+}
+
+// ------------------------------------------------------------------ Login
+
+function showLogin(): void {
+  appSection.hidden = true;
+  loginForm.hidden = false;
+  passwordInput.focus();
+}
+
+loginForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loginError.hidden = true;
+  const response = await fetch(`/s/${serverId}/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password: passwordInput.value }),
+  });
+  if (!response.ok) {
+    loginError.textContent = await response.text();
+    loginError.hidden = false;
+    return;
+  }
+  passwordInput.value = "";
+  loginForm.hidden = true;
+  startApp();
+  startAudio();
+});
+
+function startApp(): void {
+  appSection.hidden = false;
+  playButton.hidden = false;
+  render();
+  connect();
+}
+
+const session = await fetch(`/s/${serverId}/session`);
+if (session.ok) {
+  startApp();
+} else {
+  showLogin();
+}

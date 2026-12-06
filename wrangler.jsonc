@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dcs-dj",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "bun run build",
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SERVER", "class_name": "DJServer" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DJServer"] }],
+  "r2_buckets": [{ "binding": "MUSIC", "bucket_name": "dcs-dj-music" }],
+  "observability": { "enabled": true },
+  "vars": {
+    // Server ID (used in the URL /s/<server-id>/) to Tacview real-time telemetry address.
+    // Each server needs two secrets: ACCESS_PASSWORD_<ID> and, if Tacview has a password,
+    // TACVIEW_PASSWORD_<ID>. <ID> is the server ID in uppercase with "-" replaced by "_".
+    "SERVERS": {
+      "example": { "tacviewHost": "tacview.example.com", "tacviewPort": 42674 },
+    },
+    // Overrides for the defaults in src/config.ts. A server entry can also contain a "settings" object.
+    "SETTINGS": {},
+  },
+}

@@ -1,0 +1,5 @@
+{
+  // Each directory has its own tsconfig.json because the Worker, the page, and the tests
+  // use different runtime types. Run `bun run typecheck` to check all of them.
+  "files": []
+}

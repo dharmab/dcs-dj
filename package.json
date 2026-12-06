@@ -1,0 +1,28 @@
+{
+  "name": "dcs-dj",
+  "type": "module",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "scripts": {
+    "build": "bun build client/app.ts --outdir public --target browser --minify --sourcemap=linked",
+    "types": "wrangler types src/worker-runtime.d.ts --include-env=false && bun fmt src/worker-runtime.d.ts",
+    "typecheck": "bun check --no-script -p src && bun check --no-script -p client && bun check --no-script -p test && bun check --no-script -p scripts",
+    "test": "bun test",
+    "fmt:check": "bun fmt --check",
+    "check": "bun fmt --check && bun run typecheck && bun test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "fpl2m3u8": "bun scripts/fpl2m3u8.ts",
+    "fake-tacview": "bun scripts/fake-tacview.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^26.6.11",
+    "typescript": "^7",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "cookie": "^2.0.2",
+    "jose": "^6.3.0"
+  }
+}

@@ -1,0 +1,47 @@
+// WebSocket messages between the page and the Durable Object.
+
+export type Coalition = "red" | "blue" | "neutral";
+export type Category = "briefing" | "peace" | "mission" | "dogfight";
+
+export type Selection =
+  | { kind: "personal"; callsign: string; coalition?: Coalition }
+  | { kind: "team"; coalition: Coalition };
+
+export type ConnectionStatus =
+  "connecting" | "connected" | "reconnecting" | "waiting" | "stopped" | "idle";
+
+export interface PlayerSummary {
+  /** Normalized callsign used to select a Personal stream. */
+  callsign: string;
+  /** Pilot name as shown in Tacview. */
+  pilot: string;
+  aircraft: string;
+  coalition: Coalition;
+}
+
+export interface CrossfadeSettings {
+  briefingToMissionSeconds: number;
+  upSeconds: number;
+  downSeconds: number;
+}
+
+export type ServerMessage =
+  | { type: "hello"; serverTime: number; crossfade: CrossfadeSettings }
+  | { type: "pong"; clientTime: number; serverTime: number }
+  | { type: "status"; status: ConnectionStatus }
+  | { type: "players"; players: PlayerSummary[] }
+  | {
+      type: "track";
+      category: Category;
+      /** Audio URL, or null if the category's playlist is empty. */
+      url: string | null;
+      /** Server time in milliseconds when position 0 of the track played. */
+      startTime: number;
+      /** Track length in seconds, if the playlist states it. */
+      duration?: number;
+    };
+
+export type ClientMessage =
+  | { type: "ping"; clientTime: number }
+  | { type: "select"; selection: Selection }
+  | { type: "resume" };

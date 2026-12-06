@@ -1,0 +1,119 @@
+export interface Settings {
+  /** Close the Tacview connection after no players are present for this long. */
+  noPlayersCloseMinutes: number;
+  /** After closing for lack of players, reconnect this often to check for players. */
+  pollIntervalMinutes: number;
+  /** Stop checking for players after no players appear for this long. */
+  pollGiveUpMinutes: number;
+  /** Close the Tacview connection this long after the last listener disconnects. */
+  lastListenerCloseMinutes: number;
+  /** How long a poll keeps the Tacview connection open while waiting for players. */
+  pollProbeSeconds: number;
+
+  wvrEnterNm: number;
+  wvrExitNm: number;
+  /** Rating overrides keyed by ACMI name, type designation, or platform designation. */
+  ratingOverrides: Record<string, number>;
+  threatWeightBase: number;
+
+  egressAircraftNm: number;
+  egressGroundNm: number;
+  egressWindowSeconds: number;
+  peaceProbability: number;
+
+  holdSeconds: number;
+  crossfadeBriefingToMissionSeconds: number;
+  crossfadeUpSeconds: number;
+  crossfadeDownSeconds: number;
+
+  sessionDays: number;
+  loginMaxFailures: number;
+  loginWindowMinutes: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  noPlayersCloseMinutes: 5,
+  pollIntervalMinutes: 2,
+  pollGiveUpMinutes: 30,
+  lastListenerCloseMinutes: 1,
+  pollProbeSeconds: 30,
+
+  wvrEnterNm: 7,
+  wvrExitNm: 9,
+  ratingOverrides: { "F-4E": 2, "F-5E": 2, "Mirage F1": 2 },
+  threatWeightBase: 2.5,
+
+  egressAircraftNm: 100,
+  egressGroundNm: 50,
+  egressWindowSeconds: 180,
+  peaceProbability: 0.33,
+
+  holdSeconds: 30,
+  crossfadeBriefingToMissionSeconds: 8,
+  crossfadeUpSeconds: 2,
+  crossfadeDownSeconds: 8,
+
+  sessionDays: 30,
+  loginMaxFailures: 5,
+  loginWindowMinutes: 15,
+};
+
+export interface ServerConfig {
+  tacviewHost: string;
+  tacviewPort: number;
+  settings?: Partial<Settings>;
+}
+
+/** The subset of the Worker environment that configuration reads. */
+export interface ConfigEnv {
+  /** Map of server ID to server configuration. */
+  SERVERS: Record<string, ServerConfig>;
+  /** Settings that apply to all servers. */
+  SETTINGS?: Partial<Settings>;
+  [secret: string]: unknown;
+}
+
+export const SERVER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/** Reads an object variable. Variables set in .dev.vars or with --var are JSON strings. */
+function objectVar<T>(value: T | string | undefined): T | undefined {
+  return typeof value === "string" ? (JSON.parse(value) as T) : value;
+}
+
+export function getServerConfig(
+  env: ConfigEnv,
+  serverId: string,
+): ServerConfig | undefined {
+  if (!SERVER_ID_PATTERN.test(serverId)) {
+    return undefined;
+  }
+  return objectVar(env.SERVERS)?.[serverId];
+}
+
+export function getSettings(env: ConfigEnv, serverId: string): Settings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...objectVar(env.SETTINGS),
+    ...getServerConfig(env, serverId)?.settings,
+  };
+}
+
+/** Converts a server ID such as "op-infinity" to a secret name suffix such as "OP_INFINITY". */
+function secretSuffix(serverId: string): string {
+  return serverId.toUpperCase().replaceAll("-", "_");
+}
+
+/** The password listeners enter on the web page. */
+export function getAccessPassword(
+  env: ConfigEnv,
+  serverId: string,
+): string | undefined {
+  const value = env[`ACCESS_PASSWORD_${secretSuffix(serverId)}`];
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/** The Tacview real-time telemetry password. Empty if the Tacview server has no password. */
+export function getTacviewPassword(env: ConfigEnv, serverId: string): string {
+  const value = env[`TACVIEW_PASSWORD_${secretSuffix(serverId)}`];
+  return typeof value === "string" ? value : "";
+}

@@ -1,0 +1,126 @@
+:root {
+  color-scheme: light dark;
+  --red: #d9534f;
+  --blue: #3f7fd9;
+  --muted: #888;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 52rem;
+  padding: 1rem;
+}
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+h1 {
+  font-size: 1.4rem;
+}
+
+h2 {
+  font-size: 1.1rem;
+  margin-top: 1.5rem;
+}
+
+button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+}
+
+.status {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--red);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+#login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.notice {
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+}
+
+.now-playing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2rem;
+}
+
+.label {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+#category {
+  font-weight: bold;
+  text-transform: capitalize;
+}
+
+.teams {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.player-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.players:empty {
+  display: none;
+}
+
+.players button {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 0.3rem;
+}
+
+.players .aircraft {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-left: 0.4rem;
+}
+
+.red button,
+button.red {
+  border-left: 4px solid var(--red);
+}
+
+.blue button,
+button.blue {
+  border-left: 4px solid var(--blue);
+}
+
+button.selected {
+  outline: 2px solid currentColor;
+  font-weight: bold;
+}
