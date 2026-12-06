@@ -49,15 +49,15 @@ interface PersistedState {
 interface Attachment {
   /** The listener's stream, or null until the listener selects one. */
   selection: Selection | null;
-  /** Coalition of the selected player when last seen, or neutral if never seen. */
-  lastCoalition: Coalition;
+  /** Coalition of the selected player when last seen, or null if never seen. */
+  lastCoalition: Coalition | null;
   /** Identifies the last track event sent, to avoid sending duplicates. */
   sent: string | null;
 }
 
 const NEW_ATTACHMENT: Attachment = {
   selection: null,
-  lastCoalition: "neutral",
+  lastCoalition: null,
   sent: null,
 };
 
@@ -253,7 +253,7 @@ export class DJServer extends DurableObject<Env> {
         const attachment = this.attachment(ws);
         attachment.selection = message.selection;
         if (message.selection.kind === "personal") {
-          attachment.lastCoalition = message.selection.coalition ?? "neutral";
+          attachment.lastCoalition = message.selection.coalition ?? null;
         }
         attachment.sent = null;
         ws.serializeAttachment(attachment);

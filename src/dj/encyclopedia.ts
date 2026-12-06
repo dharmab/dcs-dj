@@ -37,7 +37,7 @@ interface Data {
   tags: AircraftTag[];
   platformDesignation: string;
   typeDesignation?: string;
-  threatRadius?: number;
+  threatRadius?: number | undefined;
 }
 
 function aircraft(d: Data & { acmiShortName: string }): Aircraft {
@@ -412,7 +412,7 @@ const all: Aircraft[] = [
       tags,
       platformDesignation,
       typeDesignation,
-      threatRadius: radius ?? 0,
+      threatRadius: radius,
     }),
   ),
 ];

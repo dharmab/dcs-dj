@@ -87,8 +87,8 @@ export type TrackTable = Partial<
 
 export interface Listener {
   selection: Selection;
-  /** Coalition of the selected player when last seen, or neutral if never seen. */
-  lastCoalition: Coalition;
+  /** Coalition of the selected player when last seen, or null if never seen. */
+  lastCoalition: Coalition | null;
 }
 
 export interface Placement {
@@ -118,7 +118,7 @@ function resolveStream(listener: Listener, players: Player[]): StreamTarget {
   const player = players.find((p) => p.callsign === selection.callsign);
   return {
     key: `personal:${selection.callsign}`,
-    coalition: player?.coalition ?? listener.lastCoalition,
+    coalition: player?.coalition ?? listener.lastCoalition ?? "neutral",
     desired: player?.category ?? "briefing",
   };
 }
