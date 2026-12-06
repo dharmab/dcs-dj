@@ -3,7 +3,7 @@ import { DEFAULT_SETTINGS } from "../src/config";
 import type { Category } from "../src/dj/category";
 import { Director, type Player } from "../src/dj/director";
 import { HeldCategory, teamCategory } from "../src/dj/streams";
-import { aircraftRating } from "../src/dj/encyclopedia";
+import { aircraftDisplayName, aircraftRating } from "../src/dj/encyclopedia";
 import { AcmiState } from "../src/tacview/acmi";
 
 const overrides = DEFAULT_SETTINGS.ratingOverrides;
@@ -12,6 +12,18 @@ const weight = (name: string) => {
   return rating === 0 ? 0 : DEFAULT_SETTINGS.threatWeightBase ** rating;
 };
 const total = (names: string[]) => names.reduce((sum, n) => sum + weight(n), 0);
+
+describe("aircraft display name", () => {
+  test.each([
+    ["AH-64D_BLK_II", "AH-64D"],
+    ["F-14B", "F-14B"],
+    ["FA-18C_hornet", "FA-18C"],
+    ["M-2000C", "Mirage 2000C"],
+    ["Unknown-Plane", "Unknown-Plane"],
+  ])("%s = %s", (name, expected) => {
+    expect(aircraftDisplayName(name)).toBe(expected);
+  });
+});
 
 describe("aircraft rating", () => {
   test.each([

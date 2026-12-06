@@ -426,6 +426,18 @@ export function getAircraft(
   return acmiName === undefined ? undefined : lookup.get(acmiName);
 }
 
+/**
+ * Returns the type designation for an ACMI Name property, or the ACMI name
+ * if the aircraft is missing from the encyclopedia.
+ */
+export function aircraftDisplayName(acmiName: string | undefined): string {
+  const a = getAircraft(acmiName);
+  if (a) {
+    return a.typeDesignation;
+  }
+  return acmiName ?? "";
+}
+
 /** Rating for aircraft missing from the encyclopedia, matching a Fighter with SkyEye's default threat radius. */
 const UNKNOWN_AIRCRAFT_RATING = 3;
 

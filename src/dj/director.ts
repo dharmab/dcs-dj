@@ -9,6 +9,7 @@ import {
 } from "../tacview/acmi";
 import { parsePilotCallsign } from "./callsign";
 import type { Category } from "./category";
+import { aircraftDisplayName } from "./encyclopedia";
 import {
   type EgressSettings,
   EgressTracker,
@@ -114,7 +115,7 @@ export class Director {
         id: o.id,
         callsign,
         pilot,
-        aircraft: o.name ?? "",
+        aircraft: aircraftDisplayName(o.name),
         coalition: o.coalition,
         airborne,
         category,
