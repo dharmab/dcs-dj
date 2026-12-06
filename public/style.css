@@ -9,7 +9,6 @@
   --description: #d4dcd8;
   --muted: #b2d2c0;
   --red: #d9605a;
-  --blue: #5a8fd9;
   --font:
     "Eurostile", "Microgramma", "Bank Gothic", ui-monospace, "SF Mono", Menlo,
     Consolas, monospace;
@@ -279,28 +278,6 @@ input.menu-item {
   box-shadow:
     0 0 10px rgb(94 196 136 / 30%),
     0 0 24px rgb(94 196 136 / 10%);
-}
-
-/* A small square marks each coalition. */
-.team::before,
-.players button::before {
-  content: "";
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: 0.6rem;
-  vertical-align: 0.1em;
-  border: 1px solid currentColor;
-}
-
-.team.red::before,
-.red button::before {
-  background: var(--red);
-}
-
-.team.blue::before,
-.blue button::before {
-  background: var(--blue);
 }
 
 .players {
