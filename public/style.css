@@ -7,7 +7,7 @@
   --fill: #5ec488;
   --fill-text: #03120a;
   --description: #d4dcd8;
-  --muted: #6f9a85;
+  --muted: #b2d2c0;
   --red: #d9605a;
   --blue: #5a8fd9;
   --font:
@@ -28,53 +28,95 @@ body {
   margin: 0;
   min-height: 100vh;
   padding: 0 1.5rem 3rem;
-  background: var(--background);
+  background:
+    radial-gradient(ellipse at 50% 40%, #10241b 0%, transparent 75%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font);
-  letter-spacing: 0.08em;
-  /* Phosphor glow on text. */
-  text-shadow: 0 0 4px rgb(94 196 136 / 35%);
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 4px rgb(94 196 136 / 12%);
 }
 
-/* CRT effect over the page: scanlines, darkened screen edges, and a faint flicker. */
+/* Keep the screen texture behind the interface so text stays clear. */
+body::before,
 body::after {
   content: "";
   position: fixed;
-  z-index: 2;
   inset: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgb(0 0 0 / 0%) 0,
-    rgb(0 0 0 / 0%) 2px,
-    rgb(0 0 0 / 30%) 3px
-  );
-  box-shadow: inset 0 0 10rem rgb(0 0 0 / 75%);
-  animation: flicker 6s infinite steps(1);
 }
 
-@keyframes flicker {
-  0%,
-  100% {
-    opacity: 1;
+body::before {
+  z-index: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 22%) 0,
+    rgb(0 0 0 / 10%) 1px,
+    transparent 2px 3px,
+    rgb(0 0 0 / 10%) 4px,
+    rgb(0 0 0 / 22%) 5px 6px
+  );
+}
+
+/* The vignette suggests curved glass; the slow band evokes a camera filming a CRT. */
+body::after {
+  z-index: 0;
+  background-image:
+    radial-gradient(
+      ellipse at center,
+      transparent 45%,
+      rgb(0 0 0 / 12%) 75%,
+      rgb(0 0 0 / 32%) 100%
+    ),
+    linear-gradient(
+      to bottom,
+      transparent 40%,
+      rgb(160 255 190 / 3%) 48%,
+      rgb(0 0 0 / 5%) 52%,
+      transparent 60%
+    );
+  background-size:
+    100% 100%,
+    100% 300%;
+  box-shadow: inset 0 0 3rem rgb(0 0 0 / 25%);
+  animation: crt-refresh 18s linear infinite;
+}
+
+@keyframes crt-refresh {
+  from {
+    background-position:
+      center,
+      0 100%;
   }
-  48% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 1;
-  }
-  83% {
-    opacity: 0.92;
-  }
-  84% {
-    opacity: 1;
+  to {
+    background-position:
+      center,
+      0 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   body::after {
     animation: none;
+    background-image: radial-gradient(
+      ellipse at center,
+      transparent 45%,
+      rgb(0 0 0 / 12%) 75%,
+      rgb(0 0 0 / 32%) 100%
+    );
+  }
+}
+
+@media (forced-colors: active) {
+  body {
+    text-shadow: none;
+  }
+
+  body::before,
+  body::after {
+    display: none;
   }
 }
 
@@ -94,14 +136,14 @@ body::after {
 
 h1 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: normal;
-  letter-spacing: 0.25em;
+  letter-spacing: 0.15em;
 }
 
 .status {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 /* ------------------------------------------------------------ Backdrop */
@@ -162,7 +204,7 @@ h1 {
 .menu {
   position: relative;
   z-index: 1;
-  width: min(100%, 22rem);
+  width: min(100%, 25rem);
   margin: 2.5rem auto 0;
 }
 
@@ -176,24 +218,24 @@ h1 {
 .menu-heading {
   margin: 1.2rem 0 0.2rem;
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: normal;
+  font-size: 0.9rem;
+  font-weight: 600;
   text-align: center;
   text-transform: uppercase;
-  letter-spacing: 0.25em;
+  letter-spacing: 0.15em;
 }
 
 .menu-item,
 .players button {
   display: block;
   width: 100%;
-  padding: 0.45rem 0.8rem;
+  padding: 0.55rem 0.8rem;
   border: 1px solid var(--line);
   background: rgb(4 12 10 / 70%);
   color: var(--text);
   font: inherit;
-  font-size: 0.9rem;
-  letter-spacing: 0.15em;
+  font-size: 1rem;
+  letter-spacing: 0.1em;
   text-align: center;
   text-transform: uppercase;
   text-decoration: none;
@@ -234,7 +276,9 @@ input.menu-item {
   background: var(--fill);
   color: var(--fill-text);
   text-shadow: none;
-  box-shadow: 0 0 10px rgb(94 196 136 / 45%);
+  box-shadow:
+    0 0 10px rgb(94 196 136 / 30%),
+    0 0 24px rgb(94 196 136 / 10%);
 }
 
 /* A small square marks each coalition. */
@@ -277,7 +321,7 @@ input.menu-item {
   white-space: nowrap;
   margin-left: 0.6rem;
   opacity: 0.7;
-  font-size: 0.75rem;
+  font-size: 0.9rem;
 }
 
 .notice {
@@ -297,7 +341,7 @@ input.menu-item {
 
 #no-players {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   text-align: center;
   text-transform: uppercase;
 }
@@ -326,13 +370,13 @@ input.menu-item {
 
 .track-title {
   color: var(--text);
-  font-size: 1.3rem;
-  letter-spacing: 0.12em;
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 #track-soundtrack {
-  font-size: 0.85rem;
+  font-size: 0.95rem;
 }
 
 #track-soundtrack:empty {
@@ -340,9 +384,9 @@ input.menu-item {
 }
 
 .details {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.1em;
 }
 
 #category {
@@ -361,9 +405,9 @@ input.menu-item {
   gap: 0.6rem;
   margin-top: 0.6rem;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   text-transform: uppercase;
-  letter-spacing: 0.15em;
+  letter-spacing: 0.1em;
 }
 
 .volume input {
