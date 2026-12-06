@@ -30,6 +30,11 @@
     "SERVERS": {
       // DCS server dcs.8492sqdn.net
       "8492sqdn": { "tacviewHost": "acmi.8492sqdn.net", "tacviewPort": 42674 },
+      // Lima Kilo's Flashpoint Levant server
+      "flashpoint-levant": {
+        "tacviewHost": "eu.limakilo.net",
+        "tacviewPort": 42674,
+      },
     },
     // Overrides for the defaults in src/config.ts. A server entry can also contain a "settings" object.
     "SETTINGS": {},
