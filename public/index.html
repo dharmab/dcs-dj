@@ -49,8 +49,9 @@
             <span class="separator">·</span>
             <span id="selection-label">None selected</span>
           </p>
-          <label class="volume">
-            Volume
+          <div class="volume">
+            <button id="play" type="button" class="play">▶&#xFE0E; Play</button>
+            <label for="volume">Volume</label>
             <input
               id="volume"
               type="range"
@@ -59,12 +60,8 @@
               step="0.01"
               value="0.8"
             />
-          </label>
+          </div>
         </section>
-
-        <button id="play" type="button" class="menu-item selected" hidden>
-          Start audio
-        </button>
 
         <h2 class="menu-heading">Team streams</h2>
         <button type="button" class="menu-item team blue" data-coalition="blue">
@@ -75,7 +72,9 @@
         </button>
 
         <h2 class="menu-heading">Personal streams</h2>
-        <p id="no-players" class="muted">No players in the telemetry stream</p>
+        <p id="no-players" class="muted">
+          No players online with recognizable callsigns
+        </p>
         <ul id="players-blue" class="players blue"></ul>
         <ul id="players-red" class="players red"></ul>
         <ul id="players-neutral" class="players neutral"></ul>
