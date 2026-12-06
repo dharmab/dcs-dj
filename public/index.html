@@ -24,22 +24,6 @@
       <rect x="34" y="123" width="12" height="7" />
       <rect x="2" y="112" width="12" height="7" />
     </svg>
-    <svg class="tree tree-right" viewBox="0 0 220 160" aria-hidden="true">
-      <path
-        d="M0 24 H220 M30 24 V40 H90 V56 M90 40 H150 V64 M150 64 H200 V92 M60 40 V100"
-      />
-      <rect x="24" y="40" width="12" height="7" />
-      <rect x="84" y="56" width="12" height="7" />
-      <rect x="84" y="65" width="12" height="7" />
-      <rect x="84" y="74" width="12" height="7" />
-      <rect x="144" y="64" width="12" height="7" />
-      <rect x="144" y="73" width="12" height="7" />
-      <rect x="194" y="92" width="12" height="7" />
-      <rect x="194" y="101" width="12" height="7" />
-      <rect x="194" y="110" width="12" height="7" />
-      <rect x="54" y="100" width="12" height="7" />
-      <rect x="54" y="109" width="12" height="7" />
-    </svg>
 
     <header class="topbar">
       <h1>DCS DJ <span id="server-name"></span></h1>
@@ -68,6 +52,28 @@
           </button>
         </section>
 
+        <section class="now-playing">
+          <h2 class="menu-heading">Now playing</h2>
+          <p id="track-title" class="track-title">–</p>
+          <p id="track-soundtrack" class="muted"></p>
+          <p class="details">
+            <span id="category">–</span>
+            <span class="separator">·</span>
+            <span id="selection-label">None selected</span>
+          </p>
+          <label class="volume">
+            Volume
+            <input
+              id="volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.8"
+            />
+          </label>
+        </section>
+
         <button id="play" type="button" class="menu-item selected" hidden>
           Start audio
         </button>
@@ -87,31 +93,6 @@
         <ul id="players-neutral" class="players neutral"></ul>
       </section>
     </main>
-
-    <footer class="info">
-      <dl>
-        <dt>Stream</dt>
-        <dd id="selection-label">None selected</dd>
-        <dt>Category</dt>
-        <dd id="category">–</dd>
-        <dt>Now playing</dt>
-        <dd>
-          <span id="track-title">–</span>
-          <span id="track-soundtrack" class="muted"></span>
-        </dd>
-      </dl>
-      <label class="volume">
-        Volume
-        <input
-          id="volume"
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          value="0.8"
-        />
-      </label>
-    </footer>
 
     <audio id="deck-a" loop preload="auto"></audio>
     <audio id="deck-b" loop preload="auto"></audio>
