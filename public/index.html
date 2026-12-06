@@ -7,83 +7,111 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <header>
+    <svg class="tree tree-left" viewBox="0 0 220 160" aria-hidden="true">
+      <path
+        d="M0 24 H220 M200 24 V44 H150 V60 M150 44 H96 V70 M96 70 H40 V96 M40 96 H8 V112"
+      />
+      <rect x="194" y="44" width="12" height="7" />
+      <rect x="194" y="53" width="12" height="7" />
+      <rect x="144" y="60" width="12" height="7" />
+      <rect x="144" y="69" width="12" height="7" />
+      <rect x="144" y="78" width="12" height="7" />
+      <rect x="90" y="70" width="12" height="7" />
+      <rect x="90" y="79" width="12" height="7" />
+      <rect x="34" y="96" width="12" height="7" />
+      <rect x="34" y="105" width="12" height="7" />
+      <rect x="34" y="114" width="12" height="7" />
+      <rect x="34" y="123" width="12" height="7" />
+      <rect x="2" y="112" width="12" height="7" />
+    </svg>
+    <svg class="tree tree-right" viewBox="0 0 220 160" aria-hidden="true">
+      <path
+        d="M0 24 H220 M30 24 V40 H90 V56 M90 40 H150 V64 M150 64 H200 V92 M60 40 V100"
+      />
+      <rect x="24" y="40" width="12" height="7" />
+      <rect x="84" y="56" width="12" height="7" />
+      <rect x="84" y="65" width="12" height="7" />
+      <rect x="84" y="74" width="12" height="7" />
+      <rect x="144" y="64" width="12" height="7" />
+      <rect x="144" y="73" width="12" height="7" />
+      <rect x="194" y="92" width="12" height="7" />
+      <rect x="194" y="101" width="12" height="7" />
+      <rect x="194" y="110" width="12" height="7" />
+      <rect x="54" y="100" width="12" height="7" />
+      <rect x="54" y="109" width="12" height="7" />
+    </svg>
+
+    <header class="topbar">
       <h1>DCS DJ <span id="server-name"></span></h1>
       <span id="status" class="status"></span>
     </header>
 
-    <main>
+    <main class="menu">
       <form id="login" hidden>
-        <label for="password">Server password</label>
+        <label for="password" class="menu-heading">Server password</label>
         <input
           id="password"
+          class="menu-item"
           type="password"
           autocomplete="current-password"
           required
         />
-        <button type="submit">Connect</button>
+        <button type="submit" class="menu-item selected">Connect</button>
         <p id="login-error" class="error" hidden></p>
       </form>
 
       <section id="app" hidden>
         <section id="stopped" class="notice" hidden>
-          <p>No players on server.</p>
-          <button id="resume" type="button">Resume</button>
+          <p>No players on server</p>
+          <button id="resume" type="button" class="menu-item selected">
+            Resume
+          </button>
         </section>
 
-        <section class="now-playing">
-          <div>
-            <div class="label">Stream</div>
-            <div id="selection-label">None selected</div>
-          </div>
-          <div>
-            <div class="label">Category</div>
-            <div id="category">–</div>
-          </div>
-          <div>
-            <div class="label">Now playing</div>
-            <div id="track-title">–</div>
-            <div id="track-soundtrack" class="muted"></div>
-          </div>
-          <button id="play" type="button" hidden>Start audio</button>
-          <label class="volume">
-            Volume
-            <input
-              id="volume"
-              type="range"
-              min="0"
-              max="1"
-              step="0.01"
-              value="0.8"
-            />
-          </label>
-        </section>
+        <button id="play" type="button" class="menu-item selected" hidden>
+          Start audio
+        </button>
 
-        <section>
-          <h2>Team streams</h2>
-          <div class="teams">
-            <button type="button" class="team red" data-coalition="red">
-              Red team
-            </button>
-            <button type="button" class="team blue" data-coalition="blue">
-              Blue team
-            </button>
-          </div>
-        </section>
+        <h2 class="menu-heading">Team streams</h2>
+        <button type="button" class="menu-item team red" data-coalition="red">
+          Red team
+        </button>
+        <button type="button" class="menu-item team blue" data-coalition="blue">
+          Blue team
+        </button>
 
-        <section>
-          <h2>Personal streams</h2>
-          <p id="no-players" class="muted">
-            No players in the telemetry stream.
-          </p>
-          <div class="player-columns">
-            <ul id="players-red" class="players red"></ul>
-            <ul id="players-blue" class="players blue"></ul>
-            <ul id="players-neutral" class="players neutral"></ul>
-          </div>
-        </section>
+        <h2 class="menu-heading">Personal streams</h2>
+        <p id="no-players" class="muted">No players in the telemetry stream</p>
+        <ul id="players-red" class="players red"></ul>
+        <ul id="players-blue" class="players blue"></ul>
+        <ul id="players-neutral" class="players neutral"></ul>
       </section>
     </main>
+
+    <footer class="info">
+      <dl>
+        <dt>Stream</dt>
+        <dd id="selection-label">None selected</dd>
+        <dt>Category</dt>
+        <dd id="category">–</dd>
+        <dt>Now playing</dt>
+        <dd>
+          <span id="track-title">–</span>
+          <span id="track-soundtrack" class="muted"></span>
+        </dd>
+      </dl>
+      <label class="volume">
+        Volume
+        <input
+          id="volume"
+          type="range"
+          min="0"
+          max="1"
+          step="0.01"
+          value="0.8"
+        />
+      </label>
+    </footer>
 
     <audio id="deck-a" loop preload="auto"></audio>
     <audio id="deck-b" loop preload="auto"></audio>

@@ -1,9 +1,19 @@
 :root {
-  color-scheme: light dark;
-  --red: #d9534f;
-  --blue: #3f7fd9;
-  --muted: #888;
-  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  --background: #04070a;
+  --background-glow: #0b161b;
+  --line: #4f9e76;
+  --line-dim: #2c5a44;
+  --text: #a8f0c6;
+  --fill: #5ec488;
+  --fill-text: #03120a;
+  --description: #d4dcd8;
+  --muted: #6f9a85;
+  --red: #d9605a;
+  --blue: #5a8fd9;
+  --font:
+    "Eurostile", "Microgramma", "Bank Gothic", ui-monospace, "SF Mono", Menlo,
+    Consolas, monospace;
 }
 
 /* Elements with the hidden attribute stay hidden even if a rule sets their display. */
@@ -11,121 +21,280 @@
   display: none !important;
 }
 
-body {
-  margin: 0 auto;
-  max-width: 52rem;
-  padding: 1rem;
+* {
+  box-sizing: border-box;
 }
 
-header {
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 0 1.5rem 12rem;
+  background: radial-gradient(
+    ellipse at 50% 35%,
+    var(--background-glow),
+    var(--background) 70%
+  );
+  color: var(--text);
+  font-family: var(--font);
+  letter-spacing: 0.08em;
+}
+
+/* Faint scanlines over the whole page. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0%) 0,
+    rgb(0 0 0 / 0%) 2px,
+    rgb(0 0 0 / 22%) 3px
+  );
+}
+
+/* ------------------------------------------------------------ Top bar */
+
+.topbar {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
+  padding: 1.5rem 0 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-transform: uppercase;
 }
 
 h1 {
-  font-size: 1.4rem;
-}
-
-h2 {
-  font-size: 1.1rem;
-  margin-top: 1.5rem;
-}
-
-button {
-  font: inherit;
-  padding: 0.4rem 0.9rem;
-  cursor: pointer;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: 0.25em;
 }
 
 .status {
   color: var(--muted);
-}
-
-.error {
-  color: var(--red);
-}
-
-.muted {
-  color: var(--muted);
-}
-
-#login {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.notice {
-  border: 1px solid var(--muted);
-  border-radius: 6px;
-  padding: 0.5rem 1rem;
-}
-
-.now-playing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2rem;
-}
-
-.label {
   font-size: 0.8rem;
-  color: var(--muted);
-  text-transform: uppercase;
 }
 
-#category {
-  font-weight: bold;
-  text-transform: capitalize;
+/* ------------------------------------------------------------ Decorative trees */
+
+.tree {
+  position: fixed;
+  top: 2.6rem;
+  width: min(26vw, 22rem);
+  fill: none;
+  stroke: var(--line-dim);
+  stroke-width: 1;
+  pointer-events: none;
 }
 
-.teams {
+.tree-left {
+  left: 0;
+}
+
+.tree-right {
+  right: 0;
+}
+
+@media (max-width: 60rem) {
+  .tree {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ Menu */
+
+.menu {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 22rem);
+  margin: 2.5rem auto 0;
+}
+
+#login,
+#app {
   display: flex;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 
-.player-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+.menu-heading {
+  margin: 1.2rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: normal;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+}
+
+.menu-item,
+.players button {
+  display: block;
+  width: 100%;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--line);
+  background: rgb(4 12 10 / 70%);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  letter-spacing: 0.15em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+input.menu-item {
+  cursor: text;
+  text-transform: none;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible,
+.players button:hover,
+.players button:focus-visible {
+  border-color: var(--text);
+  outline: none;
+}
+
+.menu-item.selected,
+.players button.selected {
+  border-color: #c8ffe0;
+  background: var(--fill);
+  color: var(--fill-text);
+  box-shadow: 0 0 10px rgb(94 196 136 / 45%);
+}
+
+/* A small square marks each coalition. */
+.team::before,
+.players button::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.6rem;
+  vertical-align: 0.1em;
+  border: 1px solid currentColor;
+}
+
+.team.red::before,
+.red button::before {
+  background: var(--red);
+}
+
+.team.blue::before,
+.blue button::before {
+  background: var(--blue);
 }
 
 .players {
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
 .players:empty {
   display: none;
 }
 
-.players button {
-  width: 100%;
-  text-align: left;
-  margin-bottom: 0.3rem;
-}
-
 .players .aircraft {
+  display: inline-block;
+  white-space: nowrap;
+  margin-left: 0.6rem;
+  opacity: 0.7;
+  font-size: 0.75rem;
+}
+
+.notice {
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.notice p {
+  margin: 0 0 0.5rem;
+}
+
+.muted {
   color: var(--muted);
+}
+
+#no-players {
+  margin: 0;
+  font-size: 0.8rem;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.error {
+  color: var(--red);
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ Description panel */
+
+.info {
+  position: fixed;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem 1.5rem;
+  background: linear-gradient(to top, var(--background) 60%, transparent);
+  color: var(--description);
   font-size: 0.85rem;
-  margin-left: 0.4rem;
+  letter-spacing: 0.04em;
 }
 
-.red button,
-button.red {
-  border-left: 4px solid var(--red);
+.info dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0;
 }
 
-.blue button,
-button.blue {
-  border-left: 4px solid var(--blue);
+.info dt {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
 }
 
-button.selected {
-  outline: 2px solid currentColor;
-  font-weight: bold;
+.info dd {
+  margin: 0;
+}
+
+#category {
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+#track-soundtrack::before {
+  content: "/ ";
+}
+
+#track-soundtrack:empty {
+  display: none;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+
+.volume input {
+  accent-color: var(--fill);
 }
