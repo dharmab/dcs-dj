@@ -397,6 +397,96 @@ describe("Director", () => {
       expect(rolls()).toBe(2);
     });
 
+    describe("helicopters", () => {
+      function helicopter() {
+        const s = new Scenario();
+        const id = s.add({
+          name: "UH-1H",
+          pilot: "Dustoff 1 | Jeff",
+          coalition: "Enemies",
+          nm: 0,
+          type: "Air+Rotorcraft",
+          agl: 2,
+        });
+        const director = new Director(DEFAULT_SETTINGS);
+        let position = 0;
+        const evaluate = () =>
+          director.evaluate(s.state, s.time * 1000).find((p) => p.id === id);
+        /** Flies at 72 knots and some height for some seconds. */
+        const fly = (seconds: number, agl: number) => {
+          s.set(id, `AGL=${agl}`);
+          let player: Player | undefined;
+          for (let i = 0; i < seconds; i++) {
+            s.advance(1);
+            position += 0.02;
+            s.move(id, position);
+            player = evaluate();
+          }
+          return player;
+        };
+        /** Stays still at some height for some seconds. */
+        const stop = (seconds: number, agl = 2) => {
+          s.set(id, `AGL=${agl}`);
+          let player: Player | undefined;
+          for (let i = 0; i < seconds; i++) {
+            s.advance(1);
+            s.state.settleStationaryObjects();
+            player = evaluate();
+          }
+          return player;
+        };
+        return { evaluate, fly, stop };
+      }
+
+      test("a helicopter that has not taken off is in briefing", () => {
+        const { evaluate } = helicopter();
+        expect(evaluate()).toMatchObject({
+          category: "briefing",
+          airborne: false,
+        });
+      });
+
+      test("flight below 10 m AGL is airborne", () => {
+        const { fly } = helicopter();
+        expect(fly(10, 5)).toMatchObject({
+          category: "mission",
+          airborne: true,
+        });
+      });
+
+      test("a short stop continues the sortie", () => {
+        const { fly, stop } = helicopter();
+        fly(10, 30);
+        const landingSeconds = DEFAULT_SETTINGS.helicopterLandingSeconds;
+        expect(stop(landingSeconds - 10)).toMatchObject({
+          category: "mission",
+          airborne: true,
+        });
+        expect(fly(10, 30)?.category).toBe("mission");
+      });
+
+      test("a long hover continues the sortie", () => {
+        const { fly, stop } = helicopter();
+        fly(10, 30);
+        const landingSeconds = DEFAULT_SETTINGS.helicopterLandingSeconds;
+        expect(stop(landingSeconds + 10, 5)).toMatchObject({
+          category: "mission",
+          airborne: true,
+        });
+      });
+
+      test("a long stop ends the sortie", () => {
+        const { fly, stop } = helicopter();
+        fly(10, 30);
+        const landingSeconds = DEFAULT_SETTINGS.helicopterLandingSeconds;
+        expect(stop(landingSeconds + 10)).toMatchObject({
+          category: "briefing",
+          airborne: false,
+        });
+        expect(fly(10, 30)?.category).toBe("mission");
+      });
+    });
+
     test("a new pilot in the same aircraft starts a new state", () => {
       const { s, id, fly, rolls } = sortie();
       expect(fly(200, 1)).toBe("peace");

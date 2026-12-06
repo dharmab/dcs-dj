@@ -20,6 +20,10 @@ export interface Settings {
   egressGroundNm: number;
   egressWindowSeconds: number;
   peaceProbability: number;
+  /** A helicopter on the ground for this long has landed. Shorter stops, such as hovers and cargo stops, continue the sortie. */
+  helicopterLandingSeconds: number;
+  /** A helicopter higher than this AGL is hovering, not on the ground. Applies when the telemetry contains AGL. */
+  helicopterGroundAglMeters: number;
 
   holdSeconds: number;
   crossfadeBriefingToMissionSeconds: number;
@@ -49,6 +53,8 @@ export const DEFAULT_SETTINGS: Settings = {
   egressGroundNm: 50,
   egressWindowSeconds: 180,
   peaceProbability: 0.33,
+  helicopterLandingSeconds: 180,
+  helicopterGroundAglMeters: 3,
 
   holdSeconds: 30,
   crossfadeBriefingToMissionSeconds: 8,
