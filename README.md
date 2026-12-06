@@ -8,7 +8,7 @@ A web application that watches what players are doing on a DCS World server
 (via Tacview) and mixes a custom soundtrack to match the in-game action.
 
 Deployable on Cloudflare Durable Workers, playing music stored in Cloudflare R2
-Object Storage. 
+Object Storage.
 
 # How to Deploy
 
@@ -18,8 +18,8 @@ DCS DJ runs on three Cloudflare products:
   web requests. DCS DJ's Worker serves the web page and music.
 - A **Durable Object** is an instance of a class that runs inside the Worker
   and keeps its state between requests. It's like a tiny, ephemeral server
-backend. DCS DJ creates one Durable Object per DCS server. It connects to
-Tacview and tells each player which track to play.
+  backend. DCS DJ creates one Durable Object per DCS server. It connects to
+  Tacview and tells each player which track to play.
 - An **R2 bucket** is a container for files, similar to an Amazon S3 bucket.
   DCS DJ reads music and playlists from an R2 bucket.
 
@@ -33,7 +33,7 @@ installed as a project dependency, so you run it with `bunx wrangler`.
 - [Bun](https://bun.sh), a Javascript runtime and toolkit.
 - A DCS server with Tacview real-time telemetry enabled. The telemetry port
   (42674 by default) must be reachable from the internet. It may be password
-protected.
+  protected.
 - Music files in Opus (`.opus` or `.ogg`) or WebM (`.webm`) format.
 - Optional: a domain name on your Cloudflare account, to serve the site at an
   address such as `music.example.com`. The domain must use Cloudflare DNS.
@@ -132,7 +132,7 @@ DCS DJ chooses a playlist for each player based on what the player is doing:
 - `peace`: the player is flying home, far from any enemies. DCS DJ
   plays `peace` on a random third of sorties and keeps playing `mission` on the
   rest. Use calm, relaxing tracks to end the sortie with a sense of sonder and
-wistfulness.
+  wistfulness.
 
 Example of what the .m3u8 playlists should look like:
 
