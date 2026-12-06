@@ -5,6 +5,9 @@
   // Deploys create the DNS record and certificate for the custom domain.
   "routes": [{ "pattern": "music.8492sqdn.net", "custom_domain": true }],
   "workers_dev": false,
+  // Without a custom domain, delete "routes" and "workers_dev" above and uncomment
+  // this line to serve the site at https://dcs-dj.<your-subdomain>.workers.dev.
+  // "workers_dev": true,
   "preview_urls": false,
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
