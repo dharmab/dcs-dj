@@ -53,7 +53,9 @@ describe("lifecycle", () => {
     s = run(s, 5 * MINUTE - 1000, 5 * MINUTE, empty);
     expect(s.mode).toBe("polling");
     expect(shouldBeConnected(s)).toBe(false);
-    expect(s.nextPollAt).toBe(7 * MINUTE);
+    expect(s).toMatchObject({
+      probe: { kind: "waiting", nextPollAt: 7 * MINUTE },
+    });
 
     // The poll opens the connection for the probe time, then closes it.
     s = run(s, 5 * MINUTE, 7 * MINUTE, empty);
@@ -65,18 +67,63 @@ describe("lifecycle", () => {
       empty,
     );
     expect(shouldBeConnected(s)).toBe(false);
-    expect(s.nextPollAt).toBe(9 * MINUTE);
+    expect(s).toMatchObject({
+      probe: { kind: "waiting", nextPollAt: 9 * MINUTE },
+    });
   });
 
+  const probing: LifecycleState = {
+    mode: "polling",
+    pollingSince: 0,
+    probe: { kind: "probing", startedAt: 2 * MINUTE },
+    lastListenerLeftAt: null,
+  };
+
   test("a player appearing during a poll returns to active", () => {
-    let s: LifecycleState = {
+    const s = step(
+      probing,
+      { now: 2 * MINUTE + 5000, listeners: 1, players: 1 },
+      settings,
+    );
+    expect(s).toEqual({
+      mode: "active",
+      noPlayersSince: null,
+      lastListenerLeftAt: null,
+    });
+    expect(shouldBeConnected(s)).toBe(true);
+  });
+
+  test("a due poll starts a probe", () => {
+    const waiting: LifecycleState = {
       mode: "polling",
       pollingSince: 0,
-      probeStartedAt: 2 * MINUTE,
+      probe: { kind: "waiting", nextPollAt: 2 * MINUTE },
+      lastListenerLeftAt: null,
     };
-    s = step(s, { now: 2 * MINUTE + 5000, listeners: 1, players: 1 }, settings);
-    expect(s.mode).toBe("active");
-    expect(shouldBeConnected(s)).toBe(true);
+    const observation = { listeners: 1, players: 0 };
+    expect(
+      step(waiting, { now: 2 * MINUTE - 1000, ...observation }, settings),
+    ).toEqual(waiting);
+    expect(
+      step(waiting, { now: 2 * MINUTE, ...observation }, settings),
+    ).toEqual({
+      ...waiting,
+      probe: { kind: "probing", startedAt: 2 * MINUTE },
+    });
+  });
+
+  test("the alarm fires at the end of a probe and at the next poll", () => {
+    expect(nextWakeTime(probing, settings, 2 * MINUTE, true)).toBe(
+      Math.min(
+        2 * MINUTE + WATCHDOG_MS,
+        2 * MINUTE + settings.pollProbeSeconds * 1000,
+      ),
+    );
+    const waiting: LifecycleState = {
+      ...probing,
+      probe: { kind: "waiting", nextPollAt: 4 * MINUTE },
+    };
+    expect(nextWakeTime(waiting, settings, 2 * MINUTE, false)).toBe(4 * MINUTE);
   });
 
   test("no players for 30 minutes of polling stops", () => {
@@ -89,16 +136,23 @@ describe("lifecycle", () => {
   });
 
   test("resume restarts the cycle", () => {
-    const stopped: LifecycleState = { mode: "stopped" };
+    const stopped: LifecycleState = {
+      mode: "stopped",
+      lastListenerLeftAt: null,
+    };
     const s = onResume(stopped, 100);
-    expect(s).toEqual({ mode: "active", noPlayersSince: 100 });
+    expect(s).toEqual({
+      mode: "active",
+      noPlayersSince: 100,
+      lastListenerLeftAt: null,
+    });
     expect(onResume(s, 200)).toBe(s);
   });
 
   test("the last listener leaving closes the connection after 1 minute", () => {
     let s = onListenerJoined(IDLE, 0);
     s = onListenerLeft(s, 10_000, 0);
-    expect(s.lastListenerLeftAt).toBe(10_000);
+    expect(s).toMatchObject({ lastListenerLeftAt: 10_000 });
     expect(nextWakeTime(s, settings, 10_000, true)).toBe(10_000 + WATCHDOG_MS);
     const noListeners = () => ({ listeners: 0, players: 2 });
     s = run(s, 10_000, 10_000 + MINUTE - 1000, noListeners);
@@ -110,7 +164,7 @@ describe("lifecycle", () => {
   test("a listener joining cancels the close", () => {
     let s = onListenerLeft(onListenerJoined(IDLE, 0), 10_000, 0);
     s = onListenerJoined(s, 20_000);
-    expect(s.lastListenerLeftAt).toBeUndefined();
+    expect(s).toMatchObject({ lastListenerLeftAt: null });
     s = run(s, 20_000, 5 * MINUTE, () => ({ listeners: 1, players: 1 }));
     expect(s.mode).toBe("active");
   });
@@ -121,13 +175,17 @@ describe("lifecycle", () => {
   });
 
   test("the last listener leaving while stopped goes idle immediately", () => {
-    expect(onListenerLeft({ mode: "stopped" }, 1000, 0)).toEqual(IDLE);
+    const stopped: LifecycleState = {
+      mode: "stopped",
+      lastListenerLeftAt: null,
+    };
+    expect(onListenerLeft(stopped, 1000, 0)).toEqual(IDLE);
   });
 
   test("listeners that vanish without a close event start the close timer", () => {
     let s = onListenerJoined(IDLE, 0);
     s = step(s, { now: 1000, listeners: 0, players: 1 }, settings);
-    expect(s.lastListenerLeftAt).toBe(1000);
+    expect(s).toMatchObject({ lastListenerLeftAt: 1000 });
   });
 
   test("the alarm reconnects soon after a dropped connection", () => {

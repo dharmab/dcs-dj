@@ -76,7 +76,8 @@ export interface CurrentTrack {
   file: string;
   /** Server time in milliseconds when position 0 of the track played. */
   startTime: number;
-  duration?: number | undefined;
+  /** Length in seconds, or null if the playlist does not state it. */
+  duration: number | null;
 }
 
 /** Each coalition's current track per category. */
@@ -86,15 +87,15 @@ export type TrackTable = Partial<
 
 export interface Listener {
   selection: Selection;
-  /** Coalition of the selected player when last seen. */
-  lastCoalition?: Coalition | undefined;
+  /** Coalition of the selected player when last seen, or null if never seen. */
+  lastCoalition: Coalition | null;
 }
 
 export interface Placement {
   coalition: Coalition;
   category: Category;
-  /** Undefined if the category's playlist is empty. */
-  track?: CurrentTrack | undefined;
+  /** Null if the category's playlist is empty. */
+  track: CurrentTrack | null;
 }
 
 interface StreamTarget {
@@ -181,7 +182,7 @@ export class Mixer {
       return {
         coalition: t.coalition,
         category,
-        track: coalitionTracks[category],
+        track: coalitionTracks[category] ?? null,
       };
     });
 

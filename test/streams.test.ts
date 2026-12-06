@@ -34,13 +34,14 @@ function picker() {
 
 const personal = (
   callsign: string,
-  lastCoalition?: Player["coalition"],
+  lastCoalition: Player["coalition"] | null = null,
 ): Listener => ({
   selection: { kind: "personal", callsign },
   lastCoalition,
 });
 const team = (coalition: Player["coalition"]): Listener => ({
   selection: { kind: "team", coalition },
+  lastCoalition: null,
 });
 
 describe("Mixer", () => {
@@ -160,7 +161,7 @@ describe("Mixer", () => {
     expect(p).toEqual({
       coalition: "blue",
       category: "briefing",
-      track: undefined,
+      track: null,
     });
   });
 

@@ -1,8 +1,8 @@
 export interface Track {
   /** Object key in the R2 bucket. */
   file: string;
-  /** Length in seconds, from #EXTINF, if present. */
-  duration?: number | undefined;
+  /** Length in seconds from #EXTINF, or null if absent. */
+  duration: number | null;
 }
 
 /**
@@ -12,7 +12,7 @@ export interface Track {
  */
 export function parsePlaylist(text: string): Track[] {
   const tracks: Track[] = [];
-  let duration: number | undefined;
+  let duration: number | null = null;
   for (const raw of text.replace(/^﻿/, "").split(/\r?\n/)) {
     const line = raw.trim();
     if (line === "") {
@@ -20,14 +20,14 @@ export function parsePlaylist(text: string): Track[] {
     }
     if (line.startsWith("#EXTINF:")) {
       const seconds = Number.parseFloat(line.slice("#EXTINF:".length));
-      duration = Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+      duration = Number.isFinite(seconds) && seconds > 0 ? seconds : null;
       continue;
     }
     if (line.startsWith("#")) {
       continue;
     }
     tracks.push({ file: toObjectPath(line), duration });
-    duration = undefined;
+    duration = null;
   }
   return tracks;
 }

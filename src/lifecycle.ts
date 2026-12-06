@@ -4,27 +4,47 @@
 import type { Settings } from "./config";
 import type { ConnectionStatus } from "./protocol";
 
-/**
- * idle: no listeners, no Tacview connection.
- * active: listeners present, Tacview connection open or reconnecting.
- * polling: no players for a while; the connection opens periodically to check for players.
- * stopped: no players appeared while polling; waits for a listener to resume.
- */
-export type Mode = "idle" | "active" | "polling" | "stopped";
-
-export interface LifecycleState {
-  mode: Mode;
-  /** In active mode, when the player count last became zero. */
-  noPlayersSince?: number | undefined;
-  /** In polling mode, when polling started. */
-  pollingSince?: number | undefined;
-  /** In polling mode, when the next check for players starts. */
-  nextPollAt?: number | undefined;
-  /** In polling mode, when the current check for players started. Set while the connection is open. */
-  probeStartedAt?: number | undefined;
-  /** When the last listener disconnected. */
-  lastListenerLeftAt?: number | undefined;
+/** Fields shared by every mode except idle. */
+interface ListenerTimer {
+  /** When the last listener disconnected, or null while listeners are connected. */
+  lastListenerLeftAt: number | null;
 }
+
+/** No listeners, no Tacview connection. */
+export interface IdleState {
+  mode: "idle";
+}
+
+/** Listeners present, Tacview connection open or reconnecting. */
+export interface ActiveState extends ListenerTimer {
+  mode: "active";
+  /** When the player count last became zero, or null while players are present. */
+  noPlayersSince: number | null;
+}
+
+/**
+ * In polling mode, the connection is closed while waiting for the next check, and
+ * open while probing for players.
+ */
+export type Probe =
+  | { kind: "waiting"; nextPollAt: number }
+  | { kind: "probing"; startedAt: number };
+
+/** No players for a while. The connection opens periodically to check for players. */
+export interface PollingState extends ListenerTimer {
+  mode: "polling";
+  /** When polling started. */
+  pollingSince: number;
+  probe: Probe;
+}
+
+/** No players appeared while polling. Waits for a listener to resume. */
+export interface StoppedState extends ListenerTimer {
+  mode: "stopped";
+}
+
+export type LifecycleState =
+  IdleState | ActiveState | PollingState | StoppedState;
 
 export type LifecycleSettings = Pick<
   Settings,
@@ -41,14 +61,14 @@ export const WATCHDOG_MS = 30_000;
 /** After the connection drops, reconnect after this long. */
 export const RECONNECT_MS = 5_000;
 
-export const IDLE: LifecycleState = { mode: "idle" };
+export const IDLE: IdleState = { mode: "idle" };
 
-function startActive(now: number): LifecycleState {
-  return { mode: "active", noPlayersSince: now };
+function startActive(now: number): ActiveState {
+  return { mode: "active", noPlayersSince: now, lastListenerLeftAt: null };
 }
 
 export function shouldBeConnected(s: LifecycleState): boolean {
-  const isProbing = s.mode === "polling" && s.probeStartedAt !== undefined;
+  const isProbing = s.mode === "polling" && s.probe.kind === "probing";
   return s.mode === "active" || isProbing;
 }
 
@@ -57,7 +77,7 @@ export function onListenerJoined(
   now: number,
 ): LifecycleState {
   if (s.mode === "active") {
-    return { ...s, lastListenerLeftAt: undefined };
+    return { ...s, lastListenerLeftAt: null };
   }
   return startActive(now);
 }
@@ -74,8 +94,11 @@ export function onListenerLeft(
   if (remainingListeners > 0) {
     return s;
   }
+  if (s.mode === "idle" || !shouldBeConnected(s)) {
+    return IDLE;
+  }
   // Keep the connection open for a while in case the listener reloads the page.
-  return shouldBeConnected(s) ? { ...s, lastListenerLeftAt: now } : IDLE;
+  return { ...s, lastListenerLeftAt: now };
 }
 
 export interface Observation {
@@ -90,72 +113,110 @@ export function step(
   { now, listeners, players }: Observation,
   settings: LifecycleSettings,
 ): LifecycleState {
-  let next = { ...s };
+  if (s.mode === "idle") {
+    return s;
+  }
   const hasListeners = listeners > 0;
+  let lastListenerLeftAt = s.lastListenerLeftAt;
   // Listeners can disappear without a close event, for example during a deploy.
-  const listenersVanished =
-    !hasListeners &&
-    next.lastListenerLeftAt === undefined &&
-    next.mode !== "idle";
+  const listenersVanished = !hasListeners && lastListenerLeftAt === null;
   if (listenersVanished) {
-    next.lastListenerLeftAt = now;
+    lastListenerLeftAt = now;
   }
   const lastListenerTimedOut =
-    next.lastListenerLeftAt !== undefined &&
-    now - next.lastListenerLeftAt >= settings.lastListenerCloseMinutes * MINUTE;
+    lastListenerLeftAt !== null &&
+    now - lastListenerLeftAt >= settings.lastListenerCloseMinutes * MINUTE;
   const noListenersToServe =
-    !hasListeners && (lastListenerTimedOut || !shouldBeConnected(next));
+    !hasListeners && (lastListenerTimedOut || !shouldBeConnected(s));
   if (noListenersToServe) {
     return IDLE;
   }
 
   const hasPlayers = players > 0;
-  if (next.mode === "active") {
-    if (hasPlayers) {
-      return { ...next, noPlayersSince: undefined };
-    }
-    next.noPlayersSince ??= now;
-    const noPlayersTooLong =
-      now - next.noPlayersSince >= settings.noPlayersCloseMinutes * MINUTE;
-    if (noPlayersTooLong) {
-      next = {
-        mode: "polling",
-        pollingSince: now,
-        nextPollAt: now + settings.pollIntervalMinutes * MINUTE,
-        lastListenerLeftAt: next.lastListenerLeftAt,
-      };
-    }
-    return next;
+  switch (s.mode) {
+    case "active":
+      return stepActive(
+        { ...s, lastListenerLeftAt },
+        now,
+        hasPlayers,
+        settings,
+      );
+    case "polling":
+      return stepPolling(
+        { ...s, lastListenerLeftAt },
+        now,
+        hasPlayers,
+        settings,
+      );
+    case "stopped":
+      return { ...s, lastListenerLeftAt };
   }
+}
 
-  if (next.mode !== "polling") {
-    return next;
+function stepActive(
+  s: ActiveState,
+  now: number,
+  hasPlayers: boolean,
+  settings: LifecycleSettings,
+): LifecycleState {
+  if (hasPlayers) {
+    return { ...s, noPlayersSince: null };
   }
-  if (next.probeStartedAt === undefined) {
-    const pollIsDue = next.nextPollAt !== undefined && now >= next.nextPollAt;
+  const noPlayersSince = s.noPlayersSince ?? now;
+  const noPlayersTooLong =
+    now - noPlayersSince >= settings.noPlayersCloseMinutes * MINUTE;
+  if (noPlayersTooLong) {
+    return {
+      mode: "polling",
+      pollingSince: now,
+      probe: {
+        kind: "waiting",
+        nextPollAt: now + settings.pollIntervalMinutes * MINUTE,
+      },
+      lastListenerLeftAt: s.lastListenerLeftAt,
+    };
+  }
+  return { ...s, noPlayersSince };
+}
+
+function stepPolling(
+  s: PollingState,
+  now: number,
+  hasPlayers: boolean,
+  settings: LifecycleSettings,
+): LifecycleState {
+  const probe = s.probe;
+  if (probe.kind === "waiting") {
+    const pollIsDue = now >= probe.nextPollAt;
     if (pollIsDue) {
-      next.probeStartedAt = now;
-      next.nextPollAt = undefined;
+      return { ...s, probe: { kind: "probing", startedAt: now } };
     }
-    return next;
+    return s;
   }
   if (hasPlayers) {
-    return { mode: "active", lastListenerLeftAt: next.lastListenerLeftAt };
+    return {
+      mode: "active",
+      noPlayersSince: null,
+      lastListenerLeftAt: s.lastListenerLeftAt,
+    };
   }
   const probeIsRunning =
-    now - next.probeStartedAt < settings.pollProbeSeconds * 1000;
+    now - probe.startedAt < settings.pollProbeSeconds * 1000;
   if (probeIsRunning) {
-    return next;
+    return s;
   }
-  const gaveUp =
-    now - (next.pollingSince ?? now) >= settings.pollGiveUpMinutes * MINUTE;
+  const gaveUp = now - s.pollingSince >= settings.pollGiveUpMinutes * MINUTE;
   if (gaveUp) {
-    return { mode: "stopped", lastListenerLeftAt: next.lastListenerLeftAt };
+    return { mode: "stopped", lastListenerLeftAt: s.lastListenerLeftAt };
   }
   // Polls start at a fixed interval, measured from the start of each poll.
-  next.nextPollAt = next.probeStartedAt + settings.pollIntervalMinutes * MINUTE;
-  next.probeStartedAt = undefined;
-  return next;
+  return {
+    ...s,
+    probe: {
+      kind: "waiting",
+      nextPollAt: probe.startedAt + settings.pollIntervalMinutes * MINUTE,
+    },
+  };
 }
 
 /** Returns when the Durable Object's alarm should next fire, or undefined if no alarm is needed. */
@@ -165,17 +226,22 @@ export function nextWakeTime(
   now: number,
   isSocketOpen: boolean,
 ): number | undefined {
+  if (s.mode === "idle") {
+    return undefined;
+  }
   const candidates: number[] = [];
   if (shouldBeConnected(s)) {
     candidates.push(now + (isSocketOpen ? WATCHDOG_MS : RECONNECT_MS));
   }
-  if (s.probeStartedAt !== undefined) {
-    candidates.push(s.probeStartedAt + settings.pollProbeSeconds * 1000);
+  if (s.mode === "polling") {
+    const probe = s.probe;
+    candidates.push(
+      probe.kind === "probing"
+        ? probe.startedAt + settings.pollProbeSeconds * 1000
+        : probe.nextPollAt,
+    );
   }
-  if (s.nextPollAt !== undefined) {
-    candidates.push(s.nextPollAt);
-  }
-  if (s.lastListenerLeftAt !== undefined) {
+  if (s.lastListenerLeftAt !== null) {
     candidates.push(
       s.lastListenerLeftAt + settings.lastListenerCloseMinutes * MINUTE,
     );
