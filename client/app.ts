@@ -32,6 +32,8 @@ const playButton = $<HTMLButtonElement>("play");
 const volumeInput = $<HTMLInputElement>("volume");
 const selectionLabel = $<HTMLDivElement>("selection-label");
 const categoryLabel = $<HTMLDivElement>("category");
+const trackTitleLabel = $<HTMLDivElement>("track-title");
+const trackSoundtrackLabel = $<HTMLDivElement>("track-soundtrack");
 const noPlayers = $<HTMLParagraphElement>("no-players");
 $<HTMLSpanElement>("server-name").textContent = serverId;
 
@@ -49,12 +51,7 @@ interface Deck {
   gain?: GainNode;
 }
 
-interface TrackEvent {
-  category: Category;
-  url: string | null;
-  startTime: number;
-  duration?: number;
-}
+type TrackEvent = Omit<Extract<ServerMessage, { type: "track" }>, "type">;
 
 let audioContext: AudioContext | undefined;
 let master: GainNode | undefined;
@@ -123,6 +120,8 @@ function trackDuration(
 
 async function playTrack(event: TrackEvent): Promise<void> {
   categoryLabel.textContent = event.category;
+  trackTitleLabel.textContent = event.title ?? "–";
+  trackSoundtrackLabel.textContent = event.soundtrack ?? "";
   const sameTrack =
     currentTrack?.url === event.url &&
     currentTrack?.startTime === event.startTime;

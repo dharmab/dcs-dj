@@ -7,7 +7,7 @@ import {
   verifyToken,
 } from "../src/auth";
 import { parsePilotCallsign } from "../src/dj/callsign";
-import { parsePlaylist } from "../src/dj/playlist";
+import { parsePlaylist, trackInfo } from "../src/dj/playlist";
 import {
   AcmiLineReader,
   AcmiState,
@@ -104,6 +104,30 @@ describe("ACMI", () => {
 
     state.feedLine("-101");
     expect(state.objects.has("101")).toBe(false);
+  });
+});
+
+describe("trackInfo", () => {
+  test.each([
+    [
+      "Ace Combat 4 - Aquila.opus",
+      { title: "Aquila", soundtrack: "Ace Combat 4" },
+    ],
+    [
+      "Project Wingman - King's Court.opus",
+      { title: "King's Court", soundtrack: "Project Wingman" },
+    ],
+    [
+      "Ace Combat 4 - Enemy Attack .opus",
+      { title: "Enemy Attack", soundtrack: "Ace Combat 4" },
+    ],
+    [
+      "combat/Ace Combat 7 - Daredevil.opus",
+      { title: "Daredevil", soundtrack: "Ace Combat 7" },
+    ],
+    ["Untitled.opus", { title: "Untitled" }],
+  ])("%p", (file, expected) => {
+    expect(trackInfo(file)).toEqual(expected);
   });
 });
 

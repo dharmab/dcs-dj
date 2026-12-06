@@ -11,7 +11,7 @@ import {
 import type { Env } from "./env";
 import { CATEGORIES, type Category } from "./dj/category";
 import { Director, type Player } from "./dj/director";
-import { type Track, parsePlaylist } from "./dj/playlist";
+import { type Track, parsePlaylist, trackInfo } from "./dj/playlist";
 import { type Listener, Mixer, type TrackTable } from "./dj/streams";
 import {
   IDLE,
@@ -606,6 +606,7 @@ export class DJServer extends DurableObject<Env> {
         url,
         startTime: track?.startTime ?? now,
         duration: track?.duration,
+        ...(track ? trackInfo(track.file) : {}),
       });
     });
   }

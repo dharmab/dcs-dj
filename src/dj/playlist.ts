@@ -32,6 +32,32 @@ export function parsePlaylist(text: string): Track[] {
   return tracks;
 }
 
+export interface TrackInfo {
+  title: string;
+  /** The game soundtrack the track is from, if the file name states it. */
+  soundtrack?: string;
+}
+
+/**
+ * Reads the title and soundtrack from a file name in the format
+ * "<Soundtrack> - <Title>.opus", such as "Ace Combat 4 - Aquila.opus".
+ * A file name without " - " is all title.
+ */
+export function trackInfo(file: string): TrackInfo {
+  const name = file
+    .slice(file.lastIndexOf("/") + 1)
+    .replace(/\.[^.]+$/, "")
+    .trim();
+  const separator = name.indexOf(" - ");
+  if (separator < 0) {
+    return { title: name };
+  }
+  return {
+    title: name.slice(separator + 3).trim(),
+    soundtrack: name.slice(0, separator).trim(),
+  };
+}
+
 function toObjectPath(entry: string): string {
   let path = entry;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) {

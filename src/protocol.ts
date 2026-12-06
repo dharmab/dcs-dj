@@ -39,6 +39,10 @@ export type ServerMessage =
       startTime: number;
       /** Track length in seconds, if the playlist states it. */
       duration?: number;
+      /** Track title, if a track is playing. */
+      title?: string;
+      /** The game soundtrack the track is from, if known. */
+      soundtrack?: string;
     };
 
 export type ClientMessage =
