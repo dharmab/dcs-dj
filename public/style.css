@@ -157,15 +157,6 @@ h1 {
   background: rgb(94 196 136 / 6%);
 }
 
-.panel-near {
-  top: 52%;
-  left: 5%;
-  width: 22%;
-  height: 30%;
-  opacity: 0.3;
-  filter: blur(3px);
-}
-
 /* ------------------------------------------------------------ Menu */
 
 .menu {
