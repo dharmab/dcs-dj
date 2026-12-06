@@ -606,7 +606,7 @@ export class DJServer extends DurableObject<Env> {
         url,
         startTime: track?.startTime ?? now,
         duration: track?.duration,
-        ...(track ? trackInfo(track.file) : {}),
+        ...(track ? trackInfo(track.file, this.settings.soundtrackNames) : {}),
       });
     });
   }

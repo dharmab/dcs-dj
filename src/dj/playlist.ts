@@ -42,8 +42,12 @@ export interface TrackInfo {
  * Reads the title and soundtrack from a file name in the format
  * "<Soundtrack> - <Title>.opus", such as "Ace Combat 4 - Aquila.opus".
  * A file name without " - " is all title.
+ * soundtrackNames maps the soundtrack in the file name to a display name.
  */
-export function trackInfo(file: string): TrackInfo {
+export function trackInfo(
+  file: string,
+  soundtrackNames: Record<string, string> = {},
+): TrackInfo {
   const name = file
     .slice(file.lastIndexOf("/") + 1)
     .replace(/\.[^.]+$/, "")
@@ -52,9 +56,10 @@ export function trackInfo(file: string): TrackInfo {
   if (separator < 0) {
     return { title: name };
   }
+  const soundtrack = name.slice(0, separator).trim();
   return {
     title: name.slice(separator + 3).trim(),
-    soundtrack: name.slice(0, separator).trim(),
+    soundtrack: soundtrackNames[soundtrack] ?? soundtrack,
   };
 }
 

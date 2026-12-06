@@ -6,6 +6,7 @@ import {
   sessionCookie,
   verifyToken,
 } from "../src/auth";
+import { DEFAULT_SETTINGS } from "../src/config";
 import { parsePilotCallsign } from "../src/dj/callsign";
 import { parsePlaylist, trackInfo } from "../src/dj/playlist";
 import {
@@ -128,6 +129,18 @@ describe("trackInfo", () => {
     ["Untitled.opus", { title: "Untitled" }],
   ])("%p", (file, expected) => {
     expect(trackInfo(file)).toEqual(expected);
+  });
+
+  test.each([
+    ["Ace Combat 0 - Zero.opus", "Ace Combat Zero: The Belkan War"],
+    ["Ace Combat 4 - Aquila.opus", "Ace Combat 04: Shattered Skies"],
+    ["Ace Combat 5 - Hangar I.opus", "Ace Combat 5: The Unsung War"],
+    ["Ace Combat 7 - Daredevil.opus", "Ace Combat 7: Skies Unknown"],
+    ["Project Wingman - Kings.opus", "Project Wingman"],
+  ])("default soundtrack name for %p", (file, soundtrack) => {
+    expect(trackInfo(file, DEFAULT_SETTINGS.soundtrackNames).soundtrack).toBe(
+      soundtrack,
+    );
   });
 });
 

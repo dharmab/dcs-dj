@@ -25,6 +25,8 @@ export interface Settings {
   crossfadeBriefingToMissionSeconds: number;
   crossfadeUpSeconds: number;
   crossfadeDownSeconds: number;
+  /** Display names keyed by the soundtrack prefix in track file names. */
+  soundtrackNames: Record<string, string>;
 
   sessionDays: number;
   loginMaxFailures: number;
@@ -52,6 +54,12 @@ export const DEFAULT_SETTINGS: Settings = {
   crossfadeBriefingToMissionSeconds: 8,
   crossfadeUpSeconds: 2,
   crossfadeDownSeconds: 8,
+  soundtrackNames: {
+    "Ace Combat 0": "Ace Combat Zero: The Belkan War",
+    "Ace Combat 4": "Ace Combat 04: Shattered Skies",
+    "Ace Combat 5": "Ace Combat 5: The Unsung War",
+    "Ace Combat 7": "Ace Combat 7: Skies Unknown",
+  },
 
   sessionDays: 30,
   loginMaxFailures: 5,
