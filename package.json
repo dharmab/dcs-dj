@@ -14,6 +14,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "fpl2m3u8": "bun scripts/fpl2m3u8.ts",
+    "measure-loudness": "bun scripts/measure-loudness.ts",
     "fake-tacview": "bun scripts/fake-tacview.ts"
   },
   "devDependencies": {

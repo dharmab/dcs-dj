@@ -8,7 +8,7 @@ import {
 } from "../src/auth";
 import { DEFAULT_SETTINGS } from "../src/config";
 import { parsePilotCallsign } from "../src/dj/callsign";
-import { parsePlaylist, trackInfo } from "../src/dj/playlist";
+import { parsePlaylist, trackGainDb, trackInfo } from "../src/dj/playlist";
 import {
   AcmiLineReader,
   AcmiState,
@@ -162,6 +162,49 @@ describe("parsePlaylist", () => {
       { file: "three.opus", duration: null },
       { file: "briefing/four.opus", duration: null },
     ]);
+  });
+
+  test("reads loudness tags for the next track only", () => {
+    const tracks = parsePlaylist(
+      [
+        "#EXTM3U",
+        "#EXT-DCSDJ-LOUDNESS:-11.5,-0.2",
+        "#EXTINF:180,Title",
+        "one.opus",
+        "two.opus",
+        "#EXT-DCSDJ-LOUDNESS:garbage",
+        "three.opus",
+      ].join("\n"),
+    );
+    expect(tracks).toEqual([
+      {
+        file: "one.opus",
+        duration: 180,
+        loudness: { integrated: -11.5, truePeak: -0.2 },
+      },
+      { file: "two.opus", duration: null },
+      { file: "three.opus", duration: null },
+    ]);
+  });
+});
+
+describe("trackGainDb", () => {
+  const settings = {
+    targetLoudnessLufs: -16,
+    maxTruePeakDbtp: -1,
+    defaultGainDb: -4,
+  };
+
+  test("lowers a loud track to the target", () => {
+    expect(trackGainDb({ integrated: -10, truePeak: 0 }, settings)).toBe(-6);
+  });
+
+  test("limits gain on a quiet track by its true peak", () => {
+    expect(trackGainDb({ integrated: -22, truePeak: -3 }, settings)).toBe(2);
+  });
+
+  test("uses the default gain for an unmeasured track", () => {
+    expect(trackGainDb(undefined, settings)).toBe(-4);
   });
 });
 

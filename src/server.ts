@@ -11,7 +11,12 @@ import {
 import type { Env } from "./env";
 import { CATEGORIES, type Category } from "./dj/category";
 import { Director, type Player } from "./dj/director";
-import { type Track, parsePlaylist, trackInfo } from "./dj/playlist";
+import {
+  type Track,
+  parsePlaylist,
+  trackGainDb,
+  trackInfo,
+} from "./dj/playlist";
 import {
   type Listener,
   Mixer,
@@ -638,6 +643,7 @@ export class DJServer extends DurableObject<Env> {
         url,
         startTime: track?.startTime ?? now,
         duration: track?.duration ?? null,
+        gainDb: trackGainDb(track?.loudness, this.settings),
         rotated,
         ...(track ? trackInfo(track.file, this.settings.soundtrackNames) : {}),
       });

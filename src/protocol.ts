@@ -41,6 +41,8 @@ export type ServerMessage =
       startTime: number;
       /** Track length in seconds, or null if the playlist does not state it. */
       duration: number | null;
+      /** Gain in dB to apply to the track. */
+      gainDb: number;
       /** True if the track replaces a long-playing track in the same category. */
       rotated: boolean;
       /** Track title, if a track is playing. */

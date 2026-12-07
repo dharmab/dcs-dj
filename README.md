@@ -157,6 +157,18 @@ Storage**, select the bucket, and select **Upload**.
 
 Note: playlist file changes take up to 10 minutes to take effect.
 
+## Normalize Loudness
+
+Tracks from different soundtracks are mastered at different loudness levels.
+DCS DJ includes a tool to measure the loudness of each track and save that
+info, so during playback, the music plays at a consistent volume.
+
+To update the measurements, install [FFmpeg](https://ffmpeg.org), then run:
+
+```sh
+bun run measure-loudness <bucket-name> --upload
+```
+
 ## Deploy
 
 ```sh

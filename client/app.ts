@@ -185,7 +185,8 @@ async function playTrack(event: TrackEvent): Promise<void> {
     return;
   }
   const start = audioContext.currentTime;
-  fadeTo(incoming, 1, start, fade);
+  const trackGain = 10 ** (event.gainDb / 20);
+  fadeTo(incoming, trackGain, start, fade);
   fadeTo(outgoing, 0, start, fade);
   activeDeck = 1 - activeDeck;
   setTimeout(
