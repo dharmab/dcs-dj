@@ -135,6 +135,7 @@ describe("trackInfo", () => {
     ["Ace Combat 0 - Zero.opus", "Ace Combat Zero: The Belkan War"],
     ["Ace Combat 4 - Aquila.opus", "Ace Combat 04: Shattered Skies"],
     ["Ace Combat 5 - Hangar I.opus", "Ace Combat 5: The Unsung War"],
+    ["Ace Combat 6 - Sortie 1.opus", "Ace Combat 6: Fires of Liberation"],
     ["Ace Combat 7 - Daredevil.opus", "Ace Combat 7: Skies Unknown"],
     ["Project Wingman - Kings.opus", "Project Wingman"],
   ])("default soundtrack name for %p", (file, soundtrack) => {

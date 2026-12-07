@@ -82,6 +82,7 @@ export const DEFAULT_SETTINGS: Settings = {
     "Ace Combat 0": "Ace Combat Zero: The Belkan War",
     "Ace Combat 4": "Ace Combat 04: Shattered Skies",
     "Ace Combat 5": "Ace Combat 5: The Unsung War",
+    "Ace Combat 6": "Ace Combat 6: Fires of Liberation",
     "Ace Combat 7": "Ace Combat 7: Skies Unknown",
   },
 
