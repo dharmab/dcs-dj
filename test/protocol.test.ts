@@ -137,7 +137,12 @@ describe("trackInfo", () => {
     ["Ace Combat 5 - Hangar I.opus", "Ace Combat 5: The Unsung War"],
     ["Ace Combat 6 - Sortie 1.opus", "Ace Combat 6: Fires of Liberation"],
     ["Ace Combat 7 - Daredevil.opus", "Ace Combat 7: Skies Unknown"],
+    ["Ace Combat 8 - Sortie.opus", "Ace Combat 8: Wings of Theve"],
     ["Project Wingman - Kings.opus", "Project Wingman"],
+    [
+      "Project Wingman Frontline 59 - Frontline.opus",
+      "Project Wingman: Frontline 59",
+    ],
   ])("default soundtrack name for %p", (file, soundtrack) => {
     expect(trackInfo(file, DEFAULT_SETTINGS.soundtrackNames).soundtrack).toBe(
       soundtrack,

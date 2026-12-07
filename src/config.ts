@@ -84,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
     "Ace Combat 5": "Ace Combat 5: The Unsung War",
     "Ace Combat 6": "Ace Combat 6: Fires of Liberation",
     "Ace Combat 7": "Ace Combat 7: Skies Unknown",
+    "Ace Combat 8": "Ace Combat 8: Wings of Theve",
+    "Project Wingman Frontline 59": "Project Wingman: Frontline 59",
   },
 
   targetLoudnessLufs: -18,
