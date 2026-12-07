@@ -362,8 +362,8 @@ const STATUS_TEXT: Record<ConnectionStatus, string> = {
   connecting: "Connecting to server…",
   connected: "Connected",
   reconnecting: "Reconnecting to server…",
-  waiting: "No players on server. Checking periodically.",
-  stopped: "No players on server",
+  waiting: "No players with recognizable callsigns. Checking periodically.",
+  stopped: "No players with recognizable callsigns",
   idle: "Idle",
 };
 let status: ConnectionStatus = "idle";
