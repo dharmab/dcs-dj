@@ -3,7 +3,19 @@ export interface Track {
   file: string;
   /** Length in seconds from #EXTINF, or null if absent. */
   duration: number | null;
+  /** Measured loudness from #EXT-DCSDJ-LOUDNESS, if present. */
+  loudness?: Loudness;
 }
+
+export interface Loudness {
+  /** Integrated loudness in LUFS. */
+  integrated: number;
+  /** True peak in dBTP. */
+  truePeak: number;
+}
+
+/** Playlist tag that precedes a track: "#EXT-DCSDJ-LOUDNESS:<LUFS>,<dBTP>". */
+export const LOUDNESS_TAG = "#EXT-DCSDJ-LOUDNESS:";
 
 /**
  * Parses an .m3u8 playlist. Absolute paths and URLs are reduced to their file name,
@@ -13,6 +25,7 @@ export interface Track {
 export function parsePlaylist(text: string): Track[] {
   const tracks: Track[] = [];
   let duration: number | null = null;
+  let loudness: Loudness | undefined;
   for (const raw of text.replace(/^﻿/, "").split(/\r?\n/)) {
     const line = raw.trim();
     if (line === "") {
@@ -23,13 +36,51 @@ export function parsePlaylist(text: string): Track[] {
       duration = Number.isFinite(seconds) && seconds > 0 ? seconds : null;
       continue;
     }
+    if (line.startsWith(LOUDNESS_TAG)) {
+      loudness = parseLoudness(line.slice(LOUDNESS_TAG.length));
+      continue;
+    }
     if (line.startsWith("#")) {
       continue;
     }
-    tracks.push({ file: toObjectPath(line), duration });
+    const track: Track = { file: toObjectPath(line), duration };
+    if (loudness) {
+      track.loudness = loudness;
+    }
+    tracks.push(track);
     duration = null;
+    loudness = undefined;
   }
   return tracks;
+}
+
+function parseLoudness(value: string): Loudness | undefined {
+  const [integrated, truePeak] = value.split(",").map(Number.parseFloat);
+  const isValid = Number.isFinite(integrated) && Number.isFinite(truePeak);
+  return isValid ? { integrated: integrated!, truePeak: truePeak! } : undefined;
+}
+
+export interface GainSettings {
+  targetLoudnessLufs: number;
+  maxTruePeakDbtp: number;
+  defaultGainDb: number;
+}
+
+/**
+ * Returns the gain in dB that brings a track to the target loudness, reduced
+ * if needed so the true peak stays at or below the maximum. A track without a
+ * measurement gets the default gain.
+ */
+export function trackGainDb(
+  loudness: Loudness | undefined,
+  settings: GainSettings,
+): number {
+  if (!loudness) {
+    return settings.defaultGainDb;
+  }
+  const loudnessGain = settings.targetLoudnessLufs - loudness.integrated;
+  const peakGain = settings.maxTruePeakDbtp - loudness.truePeak;
+  return Math.min(loudnessGain, peakGain);
 }
 
 export interface TrackInfo {
@@ -63,7 +114,7 @@ export function trackInfo(
   };
 }
 
-function toObjectPath(entry: string): string {
+export function toObjectPath(entry: string): string {
   let path = entry;
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) {
     path = decodeURIComponent(new URL(path).pathname);

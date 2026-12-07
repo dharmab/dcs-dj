@@ -40,6 +40,13 @@ export interface Settings {
   /** Display names keyed by the soundtrack prefix in track file names. */
   soundtrackNames: Record<string, string>;
 
+  /** Measured tracks are played at this integrated loudness. */
+  targetLoudnessLufs: number;
+  /** Gain on a measured track is limited so its true peak stays at or below this level. */
+  maxTruePeakDbtp: number;
+  /** Gain on tracks without a loudness measurement in the playlist. */
+  defaultGainDb: number;
+
   sessionDays: number;
   loginMaxFailures: number;
   loginWindowMinutes: number;
@@ -77,6 +84,10 @@ export const DEFAULT_SETTINGS: Settings = {
     "Ace Combat 5": "Ace Combat 5: The Unsung War",
     "Ace Combat 7": "Ace Combat 7: Skies Unknown",
   },
+
+  targetLoudnessLufs: -18,
+  maxTruePeakDbtp: -1,
+  defaultGainDb: -5,
 
   sessionDays: 30,
   loginMaxFailures: 5,

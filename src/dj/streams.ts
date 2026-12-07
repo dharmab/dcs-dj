@@ -4,7 +4,7 @@ import type { Selection } from "../protocol";
 import type { Coalition } from "../tacview/acmi";
 import { CATEGORIES, type Category, intensity } from "./category";
 import type { Player } from "./director";
-import type { Track } from "./playlist";
+import type { Loudness, Track } from "./playlist";
 
 /** Computes a coalition's Team stream category from its players' categories. */
 export function teamCategory(
@@ -78,6 +78,8 @@ export interface CurrentTrack {
   startTime: number;
   /** Length in seconds, or null if the playlist does not state it. */
   duration: number | null;
+  /** Measured loudness, if the playlist states it. */
+  loudness?: Loudness;
   /** Server time in milliseconds when the track is replaced, or null if the category has no rotation. */
   changeTime: number | null;
 }
@@ -198,6 +200,7 @@ export class Mixer {
         file: picked.file,
         startTime: now,
         duration: picked.duration,
+        ...(picked.loudness ? { loudness: picked.loudness } : {}),
         changeTime,
       };
     };
