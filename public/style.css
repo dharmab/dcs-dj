@@ -59,7 +59,11 @@ body::before {
   );
 }
 
-/* The vignette suggests curved glass; the slow band evokes a camera filming a CRT. */
+/*
+ * The vignette suggests curved glass; the slow band evokes a camera filming a CRT.
+ * The band tile is 11/9 of the viewport height and moves one tile per cycle, so the
+ * band center crosses the screen in 9s and is off screen for 2s.
+ */
 body::after {
   z-index: 0;
   background-image:
@@ -71,28 +75,29 @@ body::after {
     ),
     linear-gradient(
       to bottom,
-      transparent 40%,
-      rgb(160 255 190 / 3%) 48%,
-      rgb(0 0 0 / 5%) 52%,
-      transparent 60%
+      transparent 25.5%,
+      rgb(160 255 190 / 3%) 45.1%,
+      rgb(0 0 0 / 5%) 54.9%,
+      transparent 74.5%
     );
+  background-repeat: no-repeat, repeat-y;
   background-size:
     100% 100%,
-    100% 300%;
+    100% calc(100vh * 11 / 9);
   box-shadow: inset 0 0 3rem rgb(0 0 0 / 25%);
-  animation: crt-refresh 18s linear infinite;
+  animation: crt-refresh 11s linear infinite;
 }
 
 @keyframes crt-refresh {
   from {
     background-position:
       center,
-      0 100%;
+      0 0;
   }
   to {
     background-position:
       center,
-      0 0;
+      0 calc(100vh * 11 / 9);
   }
 }
 
