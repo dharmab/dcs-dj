@@ -61,6 +61,8 @@ interface Attachment {
   selection: Selection | null;
   /** Coalition of the selected player when last seen, or null if never seen. */
   lastCoalition: Coalition | null;
+  /** Category of the last track event sent, or null if none was sent. */
+  lastCategory: Category | null;
   /** Identifies the last track event sent, to avoid sending duplicates. */
   sent: string | null;
 }
@@ -68,6 +70,7 @@ interface Attachment {
 const NEW_ATTACHMENT: Attachment = {
   selection: null,
   lastCoalition: null,
+  lastCategory: null,
   sent: null,
 };
 
@@ -92,6 +95,11 @@ export class DJServer extends DurableObject<Env> {
   private world = new AcmiState();
   private director?: Director;
   private players: Player[] = [];
+  /**
+   * Time in milliseconds when telemetry stopped, or null while players are evaluated
+   * from telemetry. A new instance has no telemetry yet.
+   */
+  private telemetryLostAt: number | null = Date.now();
   private playersJson = "[]";
   private tickTimer: ReturnType<typeof setInterval> | undefined;
   private playlists = new Map<
@@ -266,9 +274,10 @@ export class DJServer extends DurableObject<Env> {
         if (message.selection.kind === "personal") {
           attachment.lastCoalition = message.selection.coalition ?? null;
         }
+        attachment.lastCategory = null;
         attachment.sent = null;
         ws.serializeAttachment(attachment);
-        await this.evaluateStreams(Date.now(), false);
+        await this.evaluateStreams(Date.now());
         break;
       }
       case "resume":
@@ -301,7 +310,7 @@ export class DJServer extends DurableObject<Env> {
     const remaining = this.listeners(ws).length;
     this.transition(onListenerLeft(this.lifecycle, now, remaining));
     if (remaining > 0) {
-      await this.evaluateStreams(now, false, ws);
+      await this.evaluateStreams(now, ws);
     }
   }
 
@@ -394,7 +403,7 @@ export class DJServer extends DurableObject<Env> {
     const now = Date.now();
     this.stepLifecycle(now);
     if (!this.socket) {
-      await this.evaluateStreams(now, true);
+      await this.evaluateStreams(now);
     }
   }
 
@@ -521,10 +530,11 @@ export class DJServer extends DurableObject<Env> {
       this.tickTimer = undefined;
     }
     this.world = new AcmiState();
+    this.telemetryLostAt ??= Date.now();
     this.updatePlayers([]);
     this.broadcastStatus();
-    void this.evaluateStreams(Date.now(), true);
-    // Reconnects, if needed, happen on the next alarm.
+    // Streams keep their categories until the grace period ends. Alarms evaluate
+    // streams while the socket is closed. Reconnects, if needed, happen on the next alarm.
     this.scheduleAlarm();
   }
 
@@ -538,9 +548,10 @@ export class DJServer extends DurableObject<Env> {
     if (this.director) {
       this.world.settleStationaryObjects();
       this.updatePlayers(this.director.evaluate(this.world, now));
+      this.telemetryLostAt = null;
     }
     this.stepLifecycle(now);
-    await this.evaluateStreams(now, false);
+    await this.evaluateStreams(now);
   }
 
   private playerSummaries(): PlayerSummary[] {
@@ -568,13 +579,26 @@ export class DJServer extends DurableObject<Env> {
 
   /**
    * Places each listener in a category and track, and sends track events for changes.
-   * If immediate is true, changes to lower-intensity categories skip the hold time.
+   * While telemetry is lost, streams keep their categories for the hold time. After
+   * that, streams use the empty player list, and changes skip the hold time.
    */
   private async evaluateStreams(
     now: number,
-    immediate: boolean,
     exclude?: WebSocket,
   ): Promise<void> {
+    const holdMs = this.settings.holdSeconds * 1000;
+    let players: Player[] | null = this.players;
+    let effectiveHoldMs = holdMs;
+    if (this.telemetryLostAt !== null) {
+      const lostMs = now - this.telemetryLostAt;
+      const inGracePeriod = lostMs < holdMs;
+      if (inGracePeriod) {
+        players = null;
+      } else {
+        effectiveHoldMs = 0;
+      }
+    }
+
     const playlists = await this.loadPlaylists();
     const pickTrack = (category: Category, exclude?: string) => {
       const playlist = playlists.get(category) ?? [];
@@ -601,17 +625,17 @@ export class DJServer extends DurableObject<Env> {
         listeners.push({
           selection: attachment.selection,
           lastCoalition: attachment.lastCoalition,
+          lastCategory: attachment.lastCategory,
         });
       }
     }
 
     const tracksBefore = JSON.stringify(this.mixer.tracks);
-    const holdMs = immediate ? 0 : this.settings.holdSeconds * 1000;
     const placements = this.mixer.mix(
       listeners,
-      this.players,
+      players,
       now,
-      holdMs,
+      effectiveHoldMs,
       pickTrack,
       rotation,
     );
@@ -632,6 +656,7 @@ export class DJServer extends DurableObject<Env> {
         return;
       }
       attachment.lastCoalition = coalition;
+      attachment.lastCategory = category;
       attachment.sent = sent;
       ws.serializeAttachment(attachment);
       if (!trackChanged) {
