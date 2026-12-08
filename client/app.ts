@@ -46,20 +46,25 @@ const serverNow = () => Date.now() + clockOffset;
 
 // ------------------------------------------------------------------ Audio
 
+/**
+ * An audio element that plays one track. Each track gets a new deck, so a
+ * track that is fading out is never reused for the next track.
+ */
 interface Deck {
   el: HTMLAudioElement;
-  gain?: GainNode;
+  source: MediaElementAudioSourceNode;
+  gain: GainNode;
+  track: TrackEvent;
 }
 
 type TrackEvent = Omit<Extract<ServerMessage, { type: "track" }>, "type">;
 
 let audioContext: AudioContext | undefined;
 let master: GainNode | undefined;
-const decks: [Deck, Deck] = [
-  { el: $<HTMLAudioElement>("deck-a") },
-  { el: $<HTMLAudioElement>("deck-b") },
-];
-let activeDeck = 0;
+/** The background visuals read the mix before the volume control. */
+let analyser: AnalyserNode | undefined;
+/** The deck that plays currentTrack, after its fade-in starts. */
+let activeDeck: Deck | undefined;
 let currentTrack: TrackEvent | undefined;
 let pendingTrack: TrackEvent | undefined;
 let trackGeneration = 0;
@@ -76,17 +81,9 @@ function ensureAudio(): boolean {
     master = audioContext.createGain();
     master.gain.value = Number(volumeInput.value);
     master.connect(audioContext.destination);
-    // The background visuals read the mix before the volume control.
-    const analyser = audioContext.createAnalyser();
+    analyser = audioContext.createAnalyser();
     analyser.fftSize = 1024;
     analyser.smoothingTimeConstant = 0.85;
-    for (const deck of decks) {
-      const source = audioContext.createMediaElementSource(deck.el);
-      deck.gain = audioContext.createGain();
-      deck.gain.gain.value = 0;
-      source.connect(deck.gain).connect(master);
-      deck.gain.connect(analyser);
-    }
     attachAnalyser(analyser);
     audioContext.addEventListener("statechange", updatePlayButton);
   }
@@ -94,6 +91,38 @@ function ensureAudio(): boolean {
     void audioContext.resume();
   }
   return audioContext.state === "running";
+}
+
+function createDeck(
+  context: AudioContext,
+  url: string,
+  track: TrackEvent,
+): Deck {
+  const el = new Audio();
+  el.loop = true;
+  el.preload = "auto";
+  el.src = url;
+  const source = context.createMediaElementSource(el);
+  const gain = context.createGain();
+  gain.gain.value = 0;
+  source.connect(gain).connect(master!);
+  gain.connect(analyser!);
+  return { el, source, gain, track };
+}
+
+/** Stops the deck and releases its audio element. */
+function disposeDeck(deck: Deck): void {
+  deck.el.pause();
+  deck.el.removeAttribute("src");
+  deck.el.load();
+  deck.source.disconnect();
+  deck.gain.disconnect();
+}
+
+/** Fades the deck out, then disposes of it. */
+function retireDeck(deck: Deck, start: number, seconds: number): void {
+  fadeTo(deck, 0, start, seconds);
+  setTimeout(() => disposeDeck(deck), seconds * 1000 + 100);
 }
 
 function positionOf(event: TrackEvent, duration: number): number {
@@ -151,24 +180,27 @@ async function playTrack(event: TrackEvent): Promise<void> {
   const previous = currentTrack;
   currentTrack = event;
 
-  const outgoing = decks[activeDeck]!;
-  const incoming = decks[1 - activeDeck]!;
-  const now = audioContext.currentTime;
-
   if (event.url === null) {
-    fadeTo(outgoing, 0, now, fade);
+    if (activeDeck) {
+      retireDeck(activeDeck, audioContext.currentTime, fade);
+      activeDeck = undefined;
+    }
     return;
   }
 
-  incoming.el.src = event.url;
+  const incoming = createDeck(audioContext, event.url, event);
   try {
     await waitForMetadata(incoming.el);
   } catch (err) {
     console.error(err);
-    currentTrack = previous;
+    disposeDeck(incoming);
+    if (generation === trackGeneration) {
+      currentTrack = previous;
+    }
     return;
   }
   if (generation !== trackGeneration) {
+    disposeDeck(incoming);
     return;
   }
   const duration = trackDuration(event, incoming.el);
@@ -179,24 +211,20 @@ async function playTrack(event: TrackEvent): Promise<void> {
     await incoming.el.play();
   } catch (err) {
     console.error(err);
+    disposeDeck(incoming);
     return;
   }
   if (generation !== trackGeneration) {
+    disposeDeck(incoming);
     return;
   }
   const start = audioContext.currentTime;
   const trackGain = 10 ** (event.gainDb / 20);
   fadeTo(incoming, trackGain, start, fade);
-  fadeTo(outgoing, 0, start, fade);
-  activeDeck = 1 - activeDeck;
-  setTimeout(
-    () => {
-      if (generation === trackGeneration) {
-        outgoing.el.pause();
-      }
-    },
-    fade * 1000 + 100,
-  );
+  if (activeDeck) {
+    retireDeck(activeDeck, start, fade);
+  }
+  activeDeck = incoming;
 }
 
 function fadeTo(
@@ -205,16 +233,20 @@ function fadeTo(
   start: number,
   seconds: number,
 ): void {
-  const gain = deck.gain!.gain;
+  const gain = deck.gain.gain;
   gain.cancelScheduledValues(start);
   gain.setValueAtTime(gain.value, start);
   gain.linearRampToValueAtTime(target, start + Math.max(seconds, 0.05));
 }
 
 function correctDrift(): void {
-  const event = currentTrack;
-  const el = decks[activeDeck]!.el;
-  if (!event || event.url === null || el.paused) {
+  // Use the deck's own track, not currentTrack. While the next track loads,
+  // currentTrack is already the next track but activeDeck is still the old deck.
+  if (!activeDeck) {
+    return;
+  }
+  const { el, track: event } = activeDeck;
+  if (el.paused) {
     return;
   }
   const duration = trackDuration(event, el);
