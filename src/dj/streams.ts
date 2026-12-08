@@ -93,6 +93,8 @@ export interface Listener {
   selection: Selection;
   /** Coalition of the selected player when last seen, or null if never seen. */
   lastCoalition: Coalition | null;
+  /** Category of the last track sent to the listener, or null if none was sent. */
+  lastCategory: Category | null;
 }
 
 export interface Placement {
@@ -110,12 +112,33 @@ interface StreamTarget {
   desired: Category;
 }
 
-/** Finds a listener's stream, its coalition, and its category before the hold time. */
-function resolveStream(listener: Listener, players: Player[]): StreamTarget {
+/**
+ * Finds a listener's stream, its coalition, and its category before the hold time.
+ * If players is null, telemetry is unavailable, and the stream keeps its category:
+ * the held category, or else the listener's last category.
+ */
+function resolveStream(
+  listener: Listener,
+  players: Player[] | null,
+  holds: Map<string, HeldCategory>,
+): StreamTarget {
   const selection = listener.selection;
+  const key =
+    selection.kind === "team"
+      ? `team:${selection.coalition}`
+      : `personal:${selection.callsign}`;
+  if (players === null) {
+    const coalition =
+      selection.kind === "team"
+        ? selection.coalition
+        : (listener.lastCoalition ?? "neutral");
+    const desired =
+      holds.get(key)?.current ?? listener.lastCategory ?? "briefing";
+    return { key, coalition, desired };
+  }
   if (selection.kind === "team") {
     return {
-      key: `team:${selection.coalition}`,
+      key,
       coalition: selection.coalition,
       desired: teamCategory(players, selection.coalition),
     };
@@ -123,7 +146,7 @@ function resolveStream(listener: Listener, players: Player[]): StreamTarget {
   // A Personal stream reattaches to a player who reconnects with the same callsign.
   const player = players.find((p) => p.callsign === selection.callsign);
   return {
-    key: `personal:${selection.callsign}`,
+    key,
     coalition: player?.coalition ?? listener.lastCoalition ?? "neutral",
     desired: player?.category ?? "briefing",
   };
@@ -158,6 +181,7 @@ export class Mixer {
 
   /**
    * Places each listener in a coalition, category, and track.
+   * If players is null, telemetry is unavailable, and each stream keeps its category.
    * pickTrack selects a random track for a category that has no current track.
    * When rotation is set, a track is replaced at its change time by a track from
    * pickTrack, which receives the old track's file to exclude.
@@ -165,13 +189,13 @@ export class Mixer {
    */
   mix(
     listeners: Listener[],
-    players: Player[],
+    players: Player[] | null,
     now: number,
     holdMs: number,
     pickTrack: (category: Category, exclude?: string) => Track | undefined,
     rotation?: TrackRotation,
   ): Placement[] {
-    const targets = listeners.map((l) => resolveStream(l, players));
+    const targets = listeners.map((l) => resolveStream(l, players, this.holds));
 
     const desiredByStream = new Map(targets.map((t) => [t.key, t.desired]));
     for (const [key, desired] of desiredByStream) {

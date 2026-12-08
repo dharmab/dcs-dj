@@ -38,10 +38,12 @@ const personal = (
 ): Listener => ({
   selection: { kind: "personal", callsign },
   lastCoalition,
+  lastCategory: null,
 });
 const team = (coalition: Player["coalition"]): Listener => ({
   selection: { kind: "team", coalition },
   lastCoalition: null,
+  lastCategory: null,
 });
 
 describe("Mixer", () => {
@@ -152,6 +154,29 @@ describe("Mixer", () => {
       0,
       pick,
     );
+    expect(p).toMatchObject({ coalition: "blue", category: "mission" });
+  });
+
+  test("streams keep their category and track while telemetry is unavailable", () => {
+    const mixer = new Mixer();
+    const { pick } = picker();
+    const listeners = [personal("viper 1", "blue"), team("blue")];
+    const mission = [player("viper 1", "blue", "mission")];
+    const before = mixer.mix(listeners, mission, 0, HOLD_MS, pick);
+    const during = mixer.mix(listeners, null, 1000, 0, pick);
+    expect(during).toEqual(before);
+    const after = mixer.mix(listeners, mission, 10_000, HOLD_MS, pick);
+    expect(after).toEqual(before);
+  });
+
+  test("without telemetry, a new stream starts in the listener's last category", () => {
+    const mixer = new Mixer();
+    const { pick } = picker();
+    const listener: Listener = {
+      ...personal("viper 1", "blue"),
+      lastCategory: "mission",
+    };
+    const [p] = mixer.mix([listener], null, 0, HOLD_MS, pick);
     expect(p).toMatchObject({ coalition: "blue", category: "mission" });
   });
 
