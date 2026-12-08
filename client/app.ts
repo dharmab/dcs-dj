@@ -271,11 +271,17 @@ volumeInput.value = localStorage.getItem("dcs-dj:volume") ?? volumeInput.value;
 
 // ------------------------------------------------------------------ Selection and players
 
-let selection: Selection | undefined = (() => {
+/** Listeners without a saved selection hear the blue team stream. */
+const DEFAULT_SELECTION: Selection = { kind: "team", coalition: "blue" };
+
+let selection: Selection = (() => {
   try {
-    return JSON.parse(localStorage.getItem(storageKey) ?? "null") ?? undefined;
+    return (
+      JSON.parse(localStorage.getItem(storageKey) ?? "null") ??
+      DEFAULT_SELECTION
+    );
   } catch {
-    return undefined;
+    return DEFAULT_SELECTION;
   }
 })();
 let players: PlayerSummary[] = [];
@@ -289,9 +295,6 @@ function select(next: Selection): void {
 }
 
 function describeSelection(): string {
-  if (!selection) {
-    return "None selected";
-  }
   if (selection.kind === "team") {
     return `${selection.coalition === "red" ? "Red" : "Blue"} team`;
   }
@@ -433,9 +436,7 @@ function connect(): void {
   socket = new WebSocket(`${scheme}://${location.host}/s/${serverId}/ws`);
   socket.addEventListener("open", () => {
     reconnectDelay = 1000;
-    if (selection) {
-      send({ type: "select", selection });
-    }
+    send({ type: "select", selection });
   });
   socket.addEventListener("message", (e) =>
     handle(JSON.parse(e.data as string) as ServerMessage),
