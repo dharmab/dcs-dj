@@ -2,7 +2,7 @@
 
 Dynamic Internet Radio for DCS World servers.
 
-![The DCS DJ web page, playing "Sortie IV" from Ace Combat Zero on the briefing playlist for Blue Team](cover.webp)
+![The DCS DJ web page, playing "Ice Cage" from Ace Combat 5 on the mission playlist of a personal stream](cover.webp)
 
 A web application that watches what players are doing on a DCS World server
 (via Tacview) and mixes a custom soundtrack to match the in-game action.
