@@ -44,9 +44,11 @@ export class Playback {
   private analyser: AnalyserNode | undefined;
   /** The deck that plays currentTrack, after its fade-in starts. */
   private activeDeck: Deck | undefined;
+  /** The deck that loads the next track, before its fade-in starts. */
+  private loadingDeck: Deck | undefined;
+  /** The last track whose fade-in started, or the last silent track. */
   private currentTrack: TrackEvent | undefined;
   private pendingTrack: TrackEvent | undefined;
-  private trackGeneration = 0;
   private crossfade: CrossfadeSettings = {
     briefingToMissionSeconds: 8,
     upSeconds: 2,
@@ -102,10 +104,18 @@ export class Playback {
    * next call to start().
    */
   async play(event: TrackEvent): Promise<void> {
-    const sameTrack =
-      this.currentTrack?.url === event.url &&
-      this.currentTrack?.startTime === event.startTime;
-    if (sameTrack) {
+    const isLoading = isSameTrack(this.loadingDeck?.track, event);
+    if (isLoading) {
+      this.loadingDeck!.track = event;
+      return;
+    }
+    // A newer track replaces any track that is still loading, so rapid
+    // selection changes never leave several tracks loading at once.
+    this.cancelLoading();
+    const isCurrent = isSameTrack(this.currentTrack, event);
+    if (isCurrent) {
+      // The listener returned to the track that is already playing.
+      this.pendingTrack = undefined;
       this.currentTrack = event;
       return;
     }
@@ -114,61 +124,68 @@ export class Playback {
       this.pendingTrack = event;
       return;
     }
-    const generation = ++this.trackGeneration;
+
+    if (event.url === null) {
+      this.crossfadeTo(context, event, undefined);
+      return;
+    }
+
+    const incoming = this.createDeck(context, event.url, event);
+    this.loadingDeck = incoming;
+    try {
+      await waitForMetadata(incoming.el);
+      if (this.loadingDeck !== incoming) {
+        return;
+      }
+      const duration = trackDuration(event, incoming.el);
+      if (duration) {
+        incoming.el.currentTime = this.positionOf(event, duration);
+      }
+      await incoming.el.play();
+    } catch (err) {
+      if (this.loadingDeck === incoming) {
+        console.error(err);
+        this.cancelLoading();
+      }
+      return;
+    }
+    if (this.loadingDeck !== incoming) {
+      return;
+    }
+    this.loadingDeck = undefined;
+    this.crossfadeTo(context, incoming.track, incoming);
+  }
+
+  /** Fades out the active deck and fades in the incoming deck, if any. */
+  private crossfadeTo(
+    context: AudioContext,
+    event: TrackEvent,
+    incoming: Deck | undefined,
+  ): void {
     const fade = crossfadeSeconds(
       this.currentTrack?.category,
       event.category,
       event.rotated,
       this.crossfade,
     );
-    const previous = this.currentTrack;
-    this.currentTrack = event;
-
-    if (event.url === null) {
-      if (this.activeDeck) {
-        this.retireDeck(this.activeDeck, context.currentTime, fade);
-        this.activeDeck = undefined;
-      }
-      return;
-    }
-
-    const incoming = this.createDeck(context, event.url, event);
-    try {
-      await waitForMetadata(incoming.el);
-    } catch (err) {
-      console.error(err);
-      disposeDeck(incoming);
-      if (generation === this.trackGeneration) {
-        this.currentTrack = previous;
-      }
-      return;
-    }
-    if (generation !== this.trackGeneration) {
-      disposeDeck(incoming);
-      return;
-    }
-    const duration = trackDuration(event, incoming.el);
-    if (duration) {
-      incoming.el.currentTime = this.positionOf(event, duration);
-    }
-    try {
-      await incoming.el.play();
-    } catch (err) {
-      console.error(err);
-      disposeDeck(incoming);
-      return;
-    }
-    if (generation !== this.trackGeneration) {
-      disposeDeck(incoming);
-      return;
-    }
     const start = context.currentTime;
-    const trackGain = 10 ** (event.gainDb / 20);
-    fadeTo(incoming, trackGain, start, fade);
+    if (incoming) {
+      const trackGain = 10 ** (event.gainDb / 20);
+      fadeTo(incoming, trackGain, start, fade);
+    }
     if (this.activeDeck) {
       this.retireDeck(this.activeDeck, start, fade);
     }
     this.activeDeck = incoming;
+    this.currentTrack = event;
+  }
+
+  /** Stops loading the next track and releases its deck. */
+  private cancelLoading(): void {
+    if (this.loadingDeck) {
+      disposeDeck(this.loadingDeck);
+      this.loadingDeck = undefined;
+    }
   }
 
   private ensureAudio(): boolean {
@@ -259,18 +276,32 @@ function fadeTo(
   gain.linearRampToValueAtTime(target, start + Math.max(seconds, 0.05));
 }
 
+function isSameTrack(a: TrackEvent | undefined, b: TrackEvent): boolean {
+  return a?.url === b.url && a?.startTime === b.startTime;
+}
+
+/** Resolves when the element loads metadata. Rejects on error or disposal. */
 function waitForMetadata(el: HTMLAudioElement): Promise<void> {
   if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
     return Promise.resolve();
   }
-  return new Promise((resolve, reject) => {
-    el.addEventListener("loadedmetadata", () => resolve(), { once: true });
+  const src = el.src;
+  const listeners = new AbortController();
+  return new Promise<void>((resolve, reject) => {
+    const options = { once: true, signal: listeners.signal };
+    el.addEventListener("loadedmetadata", () => resolve(), options);
     el.addEventListener(
       "error",
-      () => reject(new Error(`cannot load ${el.src}`)),
-      { once: true },
+      () => reject(new Error(`cannot load ${src}`)),
+      options,
     );
-  });
+    // disposeDeck() empties the element.
+    el.addEventListener(
+      "emptied",
+      () => reject(new Error(`stopped loading ${src}`)),
+      options,
+    );
+  }).finally(() => listeners.abort());
 }
 
 function trackDuration(
