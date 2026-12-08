@@ -2,19 +2,14 @@ import type {
   ClientMessage,
   Coalition,
   ConnectionStatus,
-  CrossfadeSettings,
   PlayerSummary,
   Selection,
   ServerMessage,
 } from "../src/protocol";
-import { attachAnalyser } from "./backdrop";
-import { crossfadeSeconds, loopDistance, trackPosition } from "./timing";
+import { Playback, type TrackEvent } from "./playback";
 
 /** Number of pings sent to measure the offset from the server clock. */
 const CLOCK_SYNC_PINGS = 5;
-/** Seek if playback drifts from the server position by more than this many seconds. */
-const MAX_DRIFT_SECONDS = 1.5;
-const DRIFT_CHECK_MS = 15_000;
 
 const serverId = location.pathname.split("/")[2] ?? "";
 const storageKey = `dcs-dj:${serverId}:selection`;
@@ -35,7 +30,6 @@ const categoryLabel = $<HTMLDivElement>("category");
 const trackTitleLabel = $<HTMLDivElement>("track-title");
 const trackSoundtrackLabel = $<HTMLDivElement>("track-soundtrack");
 const noPlayers = $<HTMLParagraphElement>("no-players");
-// The Worker fills in the server name when it serves the page.
 
 // ------------------------------------------------------------------ Clock
 
@@ -46,260 +40,35 @@ const serverNow = () => Date.now() + clockOffset;
 
 // ------------------------------------------------------------------ Audio
 
-/**
- * An audio element that plays one track. Each track gets a new deck, so a
- * track that is fading out is never reused for the next track.
- */
-interface Deck {
-  el: HTMLAudioElement;
-  source: MediaElementAudioSourceNode;
-  gain: GainNode;
-  track: TrackEvent;
-}
+volumeInput.value = localStorage.getItem("dcs-dj:volume") ?? volumeInput.value;
 
-type TrackEvent = Omit<Extract<ServerMessage, { type: "track" }>, "type">;
+const playback = new Playback({
+  serverNow,
+  volume: Number(volumeInput.value),
+  onStateChange: updatePlayButton,
+});
 
-let audioContext: AudioContext | undefined;
-let master: GainNode | undefined;
-/** The background visuals read the mix before the volume control. */
-let analyser: AnalyserNode | undefined;
-/** The deck that plays currentTrack, after its fade-in starts. */
-let activeDeck: Deck | undefined;
-let currentTrack: TrackEvent | undefined;
-let pendingTrack: TrackEvent | undefined;
-let trackGeneration = 0;
-let crossfade: CrossfadeSettings = {
-  briefingToMissionSeconds: 8,
-  upSeconds: 2,
-  downSeconds: 8,
-  rotationSeconds: 15,
-};
-
-function ensureAudio(): boolean {
-  if (!audioContext) {
-    audioContext = new AudioContext();
-    master = audioContext.createGain();
-    master.gain.value = Number(volumeInput.value);
-    master.connect(audioContext.destination);
-    analyser = audioContext.createAnalyser();
-    analyser.fftSize = 1024;
-    analyser.smoothingTimeConstant = 0.85;
-    attachAnalyser(analyser);
-    audioContext.addEventListener("statechange", updatePlayButton);
-  }
-  if (audioContext.state === "suspended") {
-    void audioContext.resume();
-  }
-  return audioContext.state === "running";
-}
-
-function createDeck(
-  context: AudioContext,
-  url: string,
-  track: TrackEvent,
-): Deck {
-  const el = new Audio();
-  el.loop = true;
-  el.preload = "auto";
-  el.src = url;
-  const source = context.createMediaElementSource(el);
-  const gain = context.createGain();
-  gain.gain.value = 0;
-  source.connect(gain).connect(master!);
-  gain.connect(analyser!);
-  return { el, source, gain, track };
-}
-
-/** Stops the deck and releases its audio element. */
-function disposeDeck(deck: Deck): void {
-  deck.el.pause();
-  deck.el.removeAttribute("src");
-  deck.el.load();
-  deck.source.disconnect();
-  deck.gain.disconnect();
-}
-
-/** Fades the deck out, then disposes of it. */
-function retireDeck(deck: Deck, start: number, seconds: number): void {
-  fadeTo(deck, 0, start, seconds);
-  setTimeout(() => disposeDeck(deck), seconds * 1000 + 100);
-}
-
-function positionOf(event: TrackEvent, duration: number): number {
-  return trackPosition(event.startTime, serverNow(), duration);
-}
-
-function waitForMetadata(el: HTMLAudioElement): Promise<void> {
-  if (el.readyState >= HTMLMediaElement.HAVE_METADATA) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve, reject) => {
-    el.addEventListener("loadedmetadata", () => resolve(), { once: true });
-    el.addEventListener(
-      "error",
-      () => reject(new Error(`cannot load ${el.src}`)),
-      { once: true },
-    );
-  });
-}
-
-function trackDuration(
-  event: TrackEvent,
-  el: HTMLAudioElement,
-): number | undefined {
-  if (event.duration) {
-    return event.duration;
-  }
-  return Number.isFinite(el.duration) && el.duration > 0
-    ? el.duration
-    : undefined;
-}
-
-async function playTrack(event: TrackEvent): Promise<void> {
+function showTrack(event: TrackEvent): void {
   categoryLabel.textContent = event.category;
   trackTitleLabel.textContent = event.title ?? "–";
   trackSoundtrackLabel.textContent = event.soundtrack ?? "";
-  const sameTrack =
-    currentTrack?.url === event.url &&
-    currentTrack?.startTime === event.startTime;
-  if (sameTrack) {
-    currentTrack = event;
-    return;
-  }
-  if (!audioContext || audioContext.state !== "running") {
-    pendingTrack = event;
-    return;
-  }
-  const generation = ++trackGeneration;
-  const fade = crossfadeSeconds(
-    currentTrack?.category,
-    event.category,
-    event.rotated,
-    crossfade,
-  );
-  const previous = currentTrack;
-  currentTrack = event;
-
-  if (event.url === null) {
-    if (activeDeck) {
-      retireDeck(activeDeck, audioContext.currentTime, fade);
-      activeDeck = undefined;
-    }
-    return;
-  }
-
-  const incoming = createDeck(audioContext, event.url, event);
-  try {
-    await waitForMetadata(incoming.el);
-  } catch (err) {
-    console.error(err);
-    disposeDeck(incoming);
-    if (generation === trackGeneration) {
-      currentTrack = previous;
-    }
-    return;
-  }
-  if (generation !== trackGeneration) {
-    disposeDeck(incoming);
-    return;
-  }
-  const duration = trackDuration(event, incoming.el);
-  if (duration) {
-    incoming.el.currentTime = positionOf(event, duration);
-  }
-  try {
-    await incoming.el.play();
-  } catch (err) {
-    console.error(err);
-    disposeDeck(incoming);
-    return;
-  }
-  if (generation !== trackGeneration) {
-    disposeDeck(incoming);
-    return;
-  }
-  const start = audioContext.currentTime;
-  const trackGain = 10 ** (event.gainDb / 20);
-  fadeTo(incoming, trackGain, start, fade);
-  if (activeDeck) {
-    retireDeck(activeDeck, start, fade);
-  }
-  activeDeck = incoming;
-}
-
-function fadeTo(
-  deck: Deck,
-  target: number,
-  start: number,
-  seconds: number,
-): void {
-  const gain = deck.gain.gain;
-  gain.cancelScheduledValues(start);
-  gain.setValueAtTime(gain.value, start);
-  gain.linearRampToValueAtTime(target, start + Math.max(seconds, 0.05));
-}
-
-function correctDrift(): void {
-  // Use the deck's own track, not currentTrack. While the next track loads,
-  // currentTrack is already the next track but activeDeck is still the old deck.
-  if (!activeDeck) {
-    return;
-  }
-  const { el, track: event } = activeDeck;
-  if (el.paused) {
-    return;
-  }
-  const duration = trackDuration(event, el);
-  if (!duration) {
-    return;
-  }
-  const expected = positionOf(event, duration);
-  if (loopDistance(expected, el.currentTime, duration) > MAX_DRIFT_SECONDS) {
-    el.currentTime = expected;
-  }
-}
-setInterval(correctDrift, DRIFT_CHECK_MS);
-
-function startAudio(): void {
-  if (!ensureAudio()) {
-    // resume() is asynchronous; try again once it settles.
-    void audioContext?.resume().then(startAudio);
-    return;
-  }
-  const track = pendingTrack;
-  pendingTrack = undefined;
-  if (track) {
-    void playTrack(track);
-  } else {
-    // The decks kept running while the context was suspended.
-    correctDrift();
-  }
-}
-
-function pauseAudio(): void {
-  void audioContext?.suspend();
 }
 
 function updatePlayButton(): void {
-  const isPlaying = audioContext?.state === "running";
-  playButton.textContent = isPlaying ? "❚❚ Pause" : "▶︎ Play";
+  playButton.textContent = playback.isPlaying ? "❚❚ Pause" : "▶︎ Play";
 }
 
 playButton.addEventListener("click", () => {
-  const isPlaying = audioContext?.state === "running";
-  if (isPlaying) {
-    pauseAudio();
+  if (playback.isPlaying) {
+    playback.pause();
   } else {
-    startAudio();
+    playback.start();
   }
 });
 volumeInput.addEventListener("input", () => {
-  if (master) {
-    master.gain.value = Number(volumeInput.value);
-  }
+  playback.setVolume(Number(volumeInput.value));
   localStorage.setItem("dcs-dj:volume", volumeInput.value);
 });
-volumeInput.value = localStorage.getItem("dcs-dj:volume") ?? volumeInput.value;
 
 // ------------------------------------------------------------------ Selection and players
 
@@ -322,7 +91,7 @@ function select(next: Selection): void {
   selection = next;
   localStorage.setItem(storageKey, JSON.stringify(next));
   send({ type: "select", selection: next });
-  startAudio();
+  playback.start();
   render();
 }
 
@@ -427,7 +196,7 @@ function send(message: ClientMessage): void {
 function handle(message: ServerMessage): void {
   switch (message.type) {
     case "hello":
-      crossfade = message.crossfade;
+      playback.setCrossfade(message.crossfade);
       clockOffset = message.serverTime - Date.now();
       bestRoundTrip = Infinity;
       for (let i = 0; i < CLOCK_SYNC_PINGS; i++) {
@@ -454,7 +223,8 @@ function handle(message: ServerMessage): void {
       render();
       break;
     case "track":
-      void playTrack(message);
+      showTrack(message);
+      void playback.play(message);
       break;
   }
 }
@@ -506,7 +276,7 @@ loginForm.addEventListener("submit", async (e) => {
   passwordInput.value = "";
   loginForm.hidden = true;
   startApp();
-  startAudio();
+  playback.start();
 });
 
 function startApp(): void {
