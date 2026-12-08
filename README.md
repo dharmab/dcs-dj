@@ -19,7 +19,7 @@ DCS DJ runs on three Cloudflare products:
 - A **Durable Object** is an instance of a class that runs inside the Worker
   and keeps its state between requests. It's like a tiny, ephemeral server
   backend. DCS DJ creates one Durable Object per DCS server. It connects to
-  Tacview and tells each player which track to play.
+  Tacview and tells each open web page which track to play.
 - An **R2 bucket** is a container for files, similar to an Amazon S3 bucket.
   DCS DJ reads music and playlists from an R2 bucket.
 
@@ -76,8 +76,8 @@ account. Run `bunx wrangler whoami` to print your account ID.
 `vars.SETTINGS` contains overrides for the defaults in `src/config.ts` that
 apply to all servers.
 
-For example, this configuration has two servers. Players on the first server
-hear the `peace` playlist on half of return flights. On both servers, DCS DJ
+For example, this configuration has two servers. On the first server, DCS DJ
+plays the `peace` playlist on half of return flights. On both servers, DCS DJ
 waits 20 seconds before it changes to a less intense playlist:
 
 ```jsonc
@@ -186,7 +186,7 @@ if you provide a valid Cloudflare API key.
 
 Each DCS server has up to two passwords, stored as Worker secrets:
 
-- `ACCESS_PASSWORD_<ID>`: the password players enter on the web page.
+- `ACCESS_PASSWORD_<ID>`: the password to open the web page.
 - `TACVIEW_PASSWORD_<ID>`: the Tacview real-time telemetry password.
 
 `<ID>` is the server ID in uppercase, with `-` replaced by `_`. For example, the
