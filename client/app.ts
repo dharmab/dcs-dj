@@ -298,11 +298,7 @@ function describeSelection(): string {
   if (selection.kind === "team") {
     return `${selection.coalition === "red" ? "Red" : "Blue"} team`;
   }
-  const callsign = selection.callsign;
-  const player = players.find((p) => p.callsign === callsign);
-  return player
-    ? `${player.pilot} (${player.aircraft})`
-    : `${callsign} (disconnected)`;
+  return "Personal Mix";
 }
 
 function render(): void {
