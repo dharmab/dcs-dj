@@ -1,8 +1,10 @@
 // Draws the blurred background layers from the playing audio: a spectrum of bars on the
 // far layer and a waveform line on the near layer. Before audio starts, both show an
-// idle wave.
+// idle wave. While audio is paused, both decay to silence.
 
 const FRAME_MS = 1000 / 30;
+/** Time constant of the decay to silence while audio is paused. */
+const DECAY_MS = 250;
 /** Canvases render below screen resolution because CSS blurs them. */
 const RESOLUTION = 0.5;
 const BAR_COUNT = 48;
@@ -14,7 +16,12 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let analyser: AnalyserNode | undefined;
 let timeData = new Uint8Array(0);
 let frequencyData = new Uint8Array(0);
+/** Displayed waveform samples, -1 to 1. */
+let wave = new Float32Array(0);
+/** Displayed spectrum levels, 0 to 1. */
+let spectrum = new Float32Array(0);
 let lastFrame = 0;
+let lastDraw = 0;
 
 function resize(): void {
   for (const canvas of [far, near]) {
@@ -30,8 +37,8 @@ function strokeColor(alpha: number): string {
 /** Returns sample i of n in the range -1 to 1, from the audio or an idle wave. */
 function waveSample(i: number, n: number, time: number): number {
   if (analyser) {
-    const index = Math.floor((i / n) * timeData.length);
-    return ((timeData[index] ?? 128) - 128) / 128;
+    const index = Math.floor((i / n) * wave.length);
+    return wave[index] ?? 0;
   }
   const x = i / n;
   return (
@@ -43,8 +50,8 @@ function waveSample(i: number, n: number, time: number): number {
 function barLevel(i: number, n: number, time: number): number {
   if (analyser) {
     // Use the lower two thirds of the spectrum, where music has most of its energy.
-    const index = Math.floor((i / n) * frequencyData.length * 0.66);
-    return (frequencyData[index] ?? 0) / 255;
+    const index = Math.floor((i / n) * spectrum.length * 0.66);
+    return spectrum[index] ?? 0;
   }
   return 0.25 + 0.15 * Math.sin(i * 0.7 + time / 1200);
 }
@@ -93,11 +100,39 @@ function drawNear(time: number): void {
   context.stroke();
 }
 
+/** Copies the analyser output into the displayed values. */
+function readAnalyser(node: AnalyserNode): void {
+  node.getByteTimeDomainData(timeData);
+  node.getByteFrequencyData(frequencyData);
+  for (let i = 0; i < wave.length; i++) {
+    wave[i] = ((timeData[i] ?? 128) - 128) / 128;
+  }
+  for (let i = 0; i < spectrum.length; i++) {
+    spectrum[i] = (frequencyData[i] ?? 0) / 255;
+  }
+}
+
+/** Scales the displayed values toward zero. A suspended analyser repeats its last output. */
+function decay(elapsedMs: number): void {
+  const factor = reducedMotion.matches ? 0 : Math.exp(-elapsedMs / DECAY_MS);
+  for (let i = 0; i < wave.length; i++) {
+    wave[i]! *= factor;
+  }
+  for (let i = 0; i < spectrum.length; i++) {
+    spectrum[i]! *= factor;
+  }
+}
+
 function draw(time: number): void {
   if (analyser) {
-    analyser.getByteTimeDomainData(timeData);
-    analyser.getByteFrequencyData(frequencyData);
+    const audioIsRunning = analyser.context.state === "running";
+    if (audioIsRunning) {
+      readAnalyser(analyser);
+    } else {
+      decay(time - lastDraw);
+    }
   }
+  lastDraw = time;
   drawFar(time);
   drawNear(time);
 }
@@ -118,8 +153,14 @@ export function attachAnalyser(node: AnalyserNode): void {
   analyser = node;
   timeData = new Uint8Array(node.fftSize);
   frequencyData = new Uint8Array(node.frequencyBinCount);
+  wave = new Float32Array(node.fftSize);
+  spectrum = new Float32Array(node.frequencyBinCount);
   if (reducedMotion.matches) {
     draw(performance.now());
+    // Without the animation loop, redraw when audio pauses or resumes.
+    node.context.addEventListener("statechange", () => {
+      draw(performance.now());
+    });
   }
 }
 
