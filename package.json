@@ -6,13 +6,13 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "bun build client/app.ts client/backdrop.ts --outdir public --target browser --minify --sourcemap=linked",
-    "types": "wrangler types src/worker-runtime.d.ts --include-env=false && bun fmt src/worker-runtime.d.ts",
+    "types": "cf workers types && bun -e \"const t = await Bun.file('.cloudflare/types/index.d.ts').text(); await Bun.write('src/worker-runtime.d.ts', '/* eslint-disable */\\n' + t.slice(t.indexOf('// Runtime types')))\" && bun fmt src/worker-runtime.d.ts",
     "typecheck": "bun check --no-script -p src && bun check --no-script -p client && bun check --no-script -p test && bun check --no-script -p scripts",
     "test": "bun test",
     "fmt:check": "bun fmt --check",
     "check": "bun fmt --check && bun run typecheck && bun test",
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
     "fpl2m3u8": "bun scripts/fpl2m3u8.ts",
     "measure-loudness": "bun scripts/measure-loudness.ts",
     "fake-tacview": "bun scripts/fake-tacview.ts"
@@ -20,6 +20,7 @@
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^26.6.11",
+    "cf": "^1.1.0",
     "typescript": "^7",
     "wrangler": "^4.171.0"
   },

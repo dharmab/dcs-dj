@@ -1,6 +1,6 @@
 // Measures the loudness of each track in the R2 bucket's playlists and writes
 // it to the playlists as #EXT-DCSDJ-LOUDNESS tags. Requires ffmpeg and a
-// Wrangler login.
+// Cloudflare CLI (`cf`) login.
 // Usage: bun scripts/measure-loudness.ts <bucket> [--out <dir>] [--jobs <n>]
 //          [--remeasure] [--upload]
 //
@@ -54,7 +54,7 @@ try {
   const playlists = new Map<Category, string>();
   for (const category of CATEGORIES) {
     const file = join(workDir, `${category}.m3u8`);
-    const downloaded = await wrangler("get", playlistKey(category), file);
+    const downloaded = await r2Object("get", playlistKey(category), file);
     if (!downloaded) {
       console.error(`cannot download ${playlistKey(category)}`);
       failures++;
@@ -125,7 +125,7 @@ try {
     await Bun.write(file, addLoudnessTags(text, measurements));
     console.log(`wrote ${file}`);
     if (values.upload) {
-      const uploaded = await wrangler("put", playlistKey(category), file);
+      const uploaded = await r2Object("put", playlistKey(category), file);
       if (!uploaded) {
         console.error(`cannot upload ${playlistKey(category)}`);
         failures++;
@@ -173,7 +173,7 @@ async function measureObject(
 ): Promise<Loudness | undefined> {
   const file = join(workDir, `track-${worker}${extname(key)}`);
   try {
-    const downloaded = await wrangler("get", key, file);
+    const downloaded = await r2Object("get", key, file);
     if (!downloaded) {
       throw new Error("download failed");
     }
@@ -187,25 +187,29 @@ async function measureObject(
   }
 }
 
-async function wrangler(
+// `cf r2 objects get` writes the object body to stdout, so the download is
+// written to the file through stdout.
+async function r2Object(
   action: "get" | "put",
   key: string,
   file: string,
 ): Promise<boolean> {
-  const proc = Bun.spawn(
-    [
-      "bunx",
-      "wrangler",
-      "r2",
-      "object",
-      action,
-      `${bucket}/${key}`,
-      "--file",
-      file,
-      "--remote",
-    ],
-    { stdout: "ignore", stderr: "pipe" },
-  );
+  const command = [
+    "bunx",
+    "cf",
+    "r2",
+    "objects",
+    action,
+    key,
+    "--bucket-name",
+    bucket!,
+  ];
+  const isUpload = action === "put";
+  if (isUpload) {
+    command.push("--file", file);
+  }
+  const stdout = isUpload ? "ignore" : Bun.file(file);
+  const proc = Bun.spawn(command, { stdout, stderr: "pipe" });
   const stderr = await new Response(proc.stderr).text();
   const exitCode = await proc.exited;
   if (exitCode !== 0) {

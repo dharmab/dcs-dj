@@ -1,7 +1,7 @@
 // Replays an uncompressed .txt.acmi recording as a Tacview real-time telemetry server.
 // Usage: bun scripts/fake-tacview.ts <recording.txt.acmi> [--port 42674] [--speed 1] [--password secret]
 //
-// Use it with `wrangler dev` by pointing a server's tacviewHost at 127.0.0.1.
+// Use it with `cf dev` by pointing a server's tacviewHost at 127.0.0.1.
 
 import { parseArgs } from "node:util";
 import { hashPassword } from "../src/tacview/handshake";
