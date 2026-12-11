@@ -133,8 +133,10 @@ DCS DJ chooses a playlist for each player based on what the player is doing:
   wistfulness.
 
 When a track ends, DCS DJ crossfades to another track from the same playlist.
-DCS DJ also replaces a `mission` track after 15 to 20 minutes. The
-`missionTrackMinMinutes` and `missionTrackMaxMinutes` settings set this time. A track without a length in the playlist repeats
+DCS DJ also replaces a `mission` track after 15 to 20 minutes and a `peace`
+track after 7 to 10 minutes. The `missionTrackMinMinutes`,
+`missionTrackMaxMinutes`, `peaceTrackMinMinutes`, and `peaceTrackMaxMinutes`
+settings set these times. A track without a length in the playlist repeats
 until it is replaced. To add lengths, see [Normalize Loudness](#normalize-loudness).
 
 Example of what the .m3u8 playlists should look like:
