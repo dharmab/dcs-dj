@@ -46,7 +46,41 @@ const team = (coalition: Player["coalition"]): Listener => ({
   lastCategory: null,
 });
 
+const categoryStream = (category: Category): Listener => ({
+  selection: { kind: "category", category },
+  lastCoalition: null,
+  lastCategory: null,
+});
+
 describe("Mixer", () => {
+  test("a Category stream plays its category without telemetry", () => {
+    const mixer = new Mixer();
+    const { pick } = picker();
+    const [placement] = mixer.mix(
+      [categoryStream("dogfight")],
+      null,
+      1000,
+      HOLD_MS,
+      pick,
+    );
+    expect(placement!.category).toBe("dogfight");
+    expect(placement!.track?.file).toBe("dogfight-1.opus");
+  });
+
+  test("a Category stream ignores player categories", () => {
+    const mixer = new Mixer();
+    const { pick } = picker();
+    const players = [player("viper 1", "neutral", "dogfight")];
+    const [placement] = mixer.mix(
+      [categoryStream("peace")],
+      players,
+      1000,
+      HOLD_MS,
+      pick,
+    );
+    expect(placement!.category).toBe("peace");
+  });
+
   test("Team and Personal streams in the same coalition and category share a track", () => {
     const mixer = new Mixer();
     const { pick, picks } = picker();

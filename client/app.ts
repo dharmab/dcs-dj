@@ -1,4 +1,5 @@
 import type {
+  Category,
   ClientMessage,
   Coalition,
   ConnectionStatus,
@@ -99,6 +100,9 @@ function describeSelection(): string {
   if (selection.kind === "team") {
     return `${selection.coalition === "red" ? "Red" : "Blue"} team`;
   }
+  if (selection.kind === "category") {
+    return "Category stream";
+  }
   return "Personal Mix";
 }
 
@@ -110,6 +114,14 @@ function render(): void {
     const isSelected =
       selection?.kind === "team" &&
       selection.coalition === button.dataset["coalition"];
+    button.classList.toggle("selected", isSelected);
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>(
+    "button.category",
+  )) {
+    const isSelected =
+      selection?.kind === "category" &&
+      selection.category === button.dataset["category"];
     button.classList.toggle("selected", isSelected);
   }
   noPlayers.hidden = players.length > 0;
@@ -152,6 +164,16 @@ for (const button of document.querySelectorAll<HTMLButtonElement>(
     select({
       kind: "team",
       coalition: button.dataset["coalition"] as Coalition,
+    }),
+  );
+}
+for (const button of document.querySelectorAll<HTMLButtonElement>(
+  "button.category",
+)) {
+  button.addEventListener("click", () =>
+    select({
+      kind: "category",
+      category: button.dataset["category"] as Category,
     }),
   );
 }

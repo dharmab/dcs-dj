@@ -106,6 +106,9 @@ export interface Placement {
   rotated: boolean;
 }
 
+/** Category streams play the tracks in this coalition's track table. */
+const CATEGORY_STREAM_COALITION: Coalition = "neutral";
+
 interface StreamTarget {
   key: string;
   coalition: Coalition;
@@ -123,6 +126,14 @@ function resolveStream(
   holds: Map<string, HeldCategory>,
 ): StreamTarget {
   const selection = listener.selection;
+  if (selection.kind === "category") {
+    // Category streams play one category regardless of telemetry.
+    return {
+      key: `category:${selection.category}`,
+      coalition: CATEGORY_STREAM_COALITION,
+      desired: selection.category,
+    };
+  }
   const key =
     selection.kind === "team"
       ? `team:${selection.coalition}`
