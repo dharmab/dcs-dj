@@ -5,7 +5,8 @@ export type Category = "briefing" | "peace" | "mission" | "dogfight";
 
 export type Selection =
   | { kind: "personal"; callsign: string; coalition?: Coalition }
-  | { kind: "team"; coalition: Coalition };
+  | { kind: "team"; coalition: Coalition }
+  | { kind: "category"; category: Category };
 
 export type ConnectionStatus =
   "connecting" | "connected" | "reconnecting" | "waiting" | "stopped" | "idle";
