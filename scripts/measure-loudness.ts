@@ -1,6 +1,6 @@
-// Measures the loudness of each track in the R2 bucket's playlists and writes
-// it to the playlists as #EXT-DCSDJ-LOUDNESS tags. Requires ffmpeg and a
-// Cloudflare CLI (`cf`) login.
+// Measures the loudness and length of each track in the R2 bucket's playlists
+// and writes them to the playlists as #EXT-DCSDJ-LOUDNESS and #EXTINF tags.
+// Requires ffmpeg and a Cloudflare CLI (`cf`) login.
 // Usage: bun scripts/measure-loudness.ts <bucket> [--out <dir>] [--jobs <n>]
 //          [--remeasure] [--upload]
 //
@@ -43,6 +43,11 @@ if (!hasValidArgs || !hasValidJobs) {
   );
   process.exit(2);
 }
+const EXTINF_TAG = "#EXTINF:";
+
+/** Loudness and length in seconds of a track. */
+type Measurement = Loudness & { duration: number };
+
 const outDir = values.out;
 const cacheFile = join(outDir, "loudness.json");
 
@@ -63,20 +68,30 @@ try {
     playlists.set(category, await Bun.file(file).text());
   }
 
-  const measurements = new Map<string, Loudness>();
+  const measurements = new Map<string, Measurement>();
   if (!values.remeasure) {
     for (const text of playlists.values()) {
       for (const track of parsePlaylist(text)) {
-        if (track.loudness) {
-          measurements.set(track.file, track.loudness);
+        const isMeasured = track.loudness && track.duration;
+        if (isMeasured) {
+          measurements.set(track.file, {
+            ...track.loudness!,
+            duration: track.duration!,
+          });
         }
       }
     }
     const cache = Bun.file(cacheFile);
     if (await cache.exists()) {
-      const cached = (await cache.json()) as Record<string, Loudness>;
-      for (const [key, loudness] of Object.entries(cached)) {
-        measurements.set(key, loudness);
+      const cached = (await cache.json()) as Record<
+        string,
+        Partial<Measurement>
+      >;
+      for (const [key, entry] of Object.entries(cached)) {
+        // Entries saved before lengths were measured are measured again.
+        if (typeof entry.duration === "number") {
+          measurements.set(key, entry as Measurement);
+        }
       }
     }
   }
@@ -96,12 +111,12 @@ try {
   let cacheWrite: Promise<unknown> = Promise.resolve();
   const measureNext = async (worker: number): Promise<void> => {
     for (let key = pending.shift(); key; key = pending.shift()) {
-      const loudness = await measureObject(key, worker);
+      const measurement = await measureObject(key, worker);
       done++;
-      if (!loudness) {
+      if (!measurement) {
         continue;
       }
-      measurements.set(key, loudness);
+      measurements.set(key, measurement);
       // Chain the writes so that two workers do not write the file at once.
       const snapshot = JSON.stringify(
         Object.fromEntries(measurements),
@@ -110,10 +125,11 @@ try {
       );
       cacheWrite = cacheWrite.then(() => Bun.write(cacheFile, snapshot));
       await cacheWrite;
-      const integrated = loudness.integrated.toFixed(1);
-      const truePeak = loudness.truePeak.toFixed(1);
+      const integrated = measurement.integrated.toFixed(1);
+      const truePeak = measurement.truePeak.toFixed(1);
+      const duration = measurement.duration.toFixed(0);
       console.log(
-        `[${done}/${allKeys.size}] ${integrated} LUFS ${truePeak} dBTP  ${key}`,
+        `[${done}/${allKeys.size}] ${integrated} LUFS ${truePeak} dBTP ${duration} s  ${key}`,
       );
     }
   };
@@ -122,7 +138,7 @@ try {
 
   for (const [category, text] of playlists) {
     const file = join(outDir, `${category}.m3u8`);
-    await Bun.write(file, addLoudnessTags(text, measurements));
+    await Bun.write(file, addTags(text, measurements));
     console.log(`wrote ${file}`);
     if (values.upload) {
       const uploaded = await r2Object("put", playlistKey(category), file);
@@ -137,7 +153,9 @@ try {
 }
 
 if (failures > 0) {
-  console.error(`${failures} errors. Unmeasured tracks use the default gain.`);
+  console.error(
+    `${failures} errors. Unmeasured tracks use the default gain and repeat until replaced.`,
+  );
   process.exit(1);
 }
 
@@ -145,32 +163,48 @@ function playlistKey(category: Category): string {
   return `playlists/${category}.m3u8`;
 }
 
-function addLoudnessTags(
-  text: string,
-  measurements: Map<string, Loudness>,
-): string {
+/**
+ * Replaces the #EXTINF and loudness tags of each measured track. Tracks without
+ * a measurement keep their tags.
+ */
+function addTags(text: string, measurements: Map<string, Measurement>): string {
   const output: string[] = [];
+  // Tags since the previous track. They apply to the next track.
+  let tags: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (line.startsWith(LOUDNESS_TAG)) {
+    const isTrackTag =
+      line.startsWith(LOUDNESS_TAG) || line.startsWith(EXTINF_TAG);
+    if (isTrackTag) {
+      tags.push(raw);
       continue;
     }
     const isTrack = line !== "" && !line.startsWith("#");
-    const loudness = isTrack ? measurements.get(toObjectPath(line)) : undefined;
-    if (loudness) {
-      const integrated = loudness.integrated.toFixed(1);
-      const truePeak = loudness.truePeak.toFixed(1);
+    if (!isTrack) {
+      output.push(raw);
+      continue;
+    }
+    const measurement = measurements.get(toObjectPath(line));
+    if (measurement) {
+      const integrated = measurement.integrated.toFixed(1);
+      const truePeak = measurement.truePeak.toFixed(1);
+      const duration = measurement.duration.toFixed(3);
+      output.push(`${EXTINF_TAG}${duration},`);
       output.push(`${LOUDNESS_TAG}${integrated},${truePeak}`);
+    } else {
+      output.push(...tags);
     }
     output.push(raw);
+    tags = [];
   }
+  output.push(...tags);
   return output.join("\n");
 }
 
 async function measureObject(
   key: string,
   worker: number,
-): Promise<Loudness | undefined> {
+): Promise<Measurement | undefined> {
   const file = join(workDir, `track-${worker}${extname(key)}`);
   try {
     const downloaded = await r2Object("get", key, file);
@@ -218,7 +252,7 @@ async function r2Object(
   return exitCode === 0;
 }
 
-async function measure(file: string): Promise<Loudness> {
+async function measure(file: string): Promise<Measurement> {
   const proc = Bun.spawn(
     [
       "ffmpeg",
@@ -248,5 +282,12 @@ async function measure(file: string): Promise<Loudness> {
   if (!isValid) {
     throw new Error(`invalid measurement ${json}`);
   }
-  return { integrated, truePeak };
+  // ffmpeg prints the input length as "Duration: HH:MM:SS.ss".
+  const length = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
+  if (!length) {
+    throw new Error("no duration in ffmpeg output");
+  }
+  const [hours, minutes, seconds] = length.slice(1).map(Number.parseFloat);
+  const duration = hours! * 3600 + minutes! * 60 + seconds!;
+  return { integrated, truePeak, duration };
 }

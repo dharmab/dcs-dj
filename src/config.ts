@@ -35,7 +35,10 @@ export interface Settings {
   crossfadeBriefingToMissionSeconds: number;
   crossfadeUpSeconds: number;
   crossfadeDownSeconds: number;
-  /** Crossfade when a mission track is replaced after missionTrackMinMinutes to missionTrackMaxMinutes. */
+  /**
+   * Crossfade when a track is replaced in the same category: at the end of the
+   * track, or after the mission track time.
+   */
   crossfadeRotationSeconds: number;
   /** Display names keyed by the soundtrack prefix in track file names. */
   soundtrackNames: Record<string, string>;
