@@ -6,8 +6,7 @@
   "packageManager": "bun@1.4.5",
   "scripts": {
     "build": "bun build client/app.ts client/backdrop.ts --outdir public --target browser --minify --sourcemap=linked",
-    "types": "cf workers types && bun -e \"const t = await Bun.file('.cloudflare/types/index.d.ts').text(); await Bun.write('src/worker-runtime.d.ts', '/* eslint-disable */\\n' + t.slice(t.indexOf('// Runtime types')))\" && bun fmt src/worker-runtime.d.ts",
-    "typecheck": "bun check --no-script -p src && bun check --no-script -p client && bun check --no-script -p test && bun check --no-script -p scripts",
+    "typecheck": "cf workers types && bun check --no-script -p src && bun check --no-script -p client && bun check --no-script -p test && bun check --no-script -p scripts",
     "test": "bun test",
     "fmt:check": "bun fmt --check",
     "check": "bun fmt --check && bun run typecheck && bun test",
@@ -18,11 +17,12 @@
     "fake-tacview": "bun scripts/fake-tacview.ts"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@types/bun": "latest",
     "@types/node": "^26.6.11",
     "cf": "^1.1.0",
     "typescript": "^7",
-    "wrangler": "^4.171.0"
+    "vite": "^8.4.2"
   },
   "dependencies": {
     "cookie": "^2.0.2",
