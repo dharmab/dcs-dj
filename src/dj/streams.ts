@@ -163,15 +163,16 @@ function resolveStream(
   };
 }
 
-/**
- * When to replace a track that has played for a long time. Each track is replaced
- * at a random time between minMs and maxMs after it starts.
- */
-export interface TrackRotation {
-  /** Categories whose tracks are replaced. */
-  categories: readonly Category[];
+/** A track is replaced at a random time between minMs and maxMs after it starts. */
+export interface RotationWindow {
   minMs: number;
   maxMs: number;
+}
+
+/** When to replace a track that has played for a long time. */
+export interface TrackRotation {
+  /** Categories whose tracks are replaced, and when. */
+  windows: Partial<Record<Category, RotationWindow>>;
   /** Returns a number in [0, 1). */
   random: () => number;
 }
@@ -223,13 +224,12 @@ export class Mixer {
       }
     }
 
-    const isRotated = (category: Category): boolean =>
-      rotation !== undefined && rotation.categories.includes(category);
     const start = (category: Category, picked: Track): CurrentTrack => {
       let changeTime: number | null = null;
-      if (rotation && isRotated(category)) {
-        const windowMs = rotation.maxMs - rotation.minMs;
-        changeTime = now + rotation.minMs + rotation.random() * windowMs;
+      const window = rotation?.windows[category];
+      if (rotation && window) {
+        const windowMs = window.maxMs - window.minMs;
+        changeTime = now + window.minMs + rotation.random() * windowMs;
       }
       return {
         file: picked.file,
@@ -252,10 +252,11 @@ export class Mixer {
         if (picked) {
           coalitionTracks[category] = start(category, picked);
         }
-      } else if (rotation && isRotated(category)) {
-        // Tracks saved before rotation existed have no change time.
+      } else if (rotation?.windows[category]) {
+        // Tracks saved before their category rotated have no change time.
         const changeTime =
-          existing.changeTime ?? existing.startTime + rotation.minMs;
+          existing.changeTime ??
+          existing.startTime + rotation.windows[category].minMs;
         if (now >= changeTime) {
           const picked = pickTrack(category, existing.file);
           // A playlist with one track keeps playing that track.

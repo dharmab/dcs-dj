@@ -607,9 +607,16 @@ export class DJServer extends DurableObject<Env> {
       return tracks[Math.floor(Math.random() * tracks.length)];
     };
     const rotation: TrackRotation = {
-      categories: ["mission"],
-      minMs: this.settings.missionTrackMinMinutes * MINUTE,
-      maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
+      windows: {
+        mission: {
+          minMs: this.settings.missionTrackMinMinutes * MINUTE,
+          maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
+        },
+        peace: {
+          minMs: this.settings.peaceTrackMinMinutes * MINUTE,
+          maxMs: this.settings.peaceTrackMaxMinutes * MINUTE,
+        },
+      },
       random: Math.random,
     };
 
