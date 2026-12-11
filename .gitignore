@@ -7,3 +7,4 @@ public/backdrop.js.map
 .dev.vars
 .env
 /playlists/
+.cloudflare/

@@ -1,3 +1,4 @@
+import { exports } from "cloudflare:workers";
 import { serveAudio } from "./audio";
 import { cookieName, readCookie, verifyToken } from "./auth";
 import { getAccessPassword, getServerConfig, listServers } from "./config";
@@ -57,7 +58,7 @@ export default {
         .transform(page);
     }
 
-    const stub = env.SERVER.get(env.SERVER.idFromName(serverId));
+    const stub = exports.DJServer.get(exports.DJServer.idFromName(serverId));
     const forward = (req: Request) => {
       const headers = new Headers(req.headers);
       headers.set("X-Server-Id", serverId);
