@@ -374,17 +374,29 @@ export class DJServer extends DurableObject<Env> {
   }
 
   private scheduleAlarm(): void {
-    const wakeAt = nextWakeTime(
+    const now = Date.now();
+    const isSocketOpen = this.socket !== undefined;
+    const candidates: number[] = [];
+    const lifecycleWakeAt = nextWakeTime(
       this.lifecycle,
       this.settings,
-      Date.now(),
-      this.socket !== undefined,
+      now,
+      isSocketOpen,
     );
+    if (lifecycleWakeAt !== undefined) {
+      candidates.push(lifecycleWakeAt);
+    }
+    // While the socket is open, ticks replace tracks. Otherwise, an alarm must.
+    const trackChangeAt = this.mixer.nextChangeTime(now);
+    if (!isSocketOpen && trackChangeAt !== null) {
+      candidates.push(trackChangeAt);
+    }
+    const wakeAt = candidates.length > 0 ? Math.min(...candidates) : undefined;
     if (wakeAt === undefined) {
       void this.ctx.storage.deleteAlarm();
       return;
     }
-    void this.ctx.storage.setAlarm(Math.max(Date.now() + 100, wakeAt));
+    void this.ctx.storage.setAlarm(Math.max(now + 100, wakeAt));
   }
 
   private stepLifecycle(now: number): void {
@@ -607,9 +619,17 @@ export class DJServer extends DurableObject<Env> {
       return tracks[Math.floor(Math.random() * tracks.length)];
     };
     const rotation: TrackRotation = {
-      categories: ["mission"],
-      minMs: this.settings.missionTrackMinMinutes * MINUTE,
-      maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
+      windows: {
+        mission: {
+          minMs: this.settings.missionTrackMinMinutes * MINUTE,
+          maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
+        },
+        peace: {
+          minMs: this.settings.peaceTrackMinMinutes * MINUTE,
+          maxMs: this.settings.peaceTrackMaxMinutes * MINUTE,
+        },
+      },
+      endLeadMs: this.settings.crossfadeRotationSeconds * 1000,
       random: Math.random,
     };
 
@@ -641,6 +661,9 @@ export class DJServer extends DurableObject<Env> {
     );
     if (JSON.stringify(this.mixer.tracks) !== tracksBefore) {
       this.save();
+      if (!this.socket) {
+        this.scheduleAlarm();
+      }
     }
 
     placements.forEach(({ coalition, category, track, rotated }, i) => {

@@ -32,10 +32,19 @@ export interface Settings {
    */
   missionTrackMinMinutes: number;
   missionTrackMaxMinutes: number;
+  /**
+   * A peace track is replaced by a different track at a random time between
+   * peaceTrackMinMinutes and peaceTrackMaxMinutes after it starts.
+   */
+  peaceTrackMinMinutes: number;
+  peaceTrackMaxMinutes: number;
   crossfadeBriefingToMissionSeconds: number;
   crossfadeUpSeconds: number;
   crossfadeDownSeconds: number;
-  /** Crossfade when a mission track is replaced after missionTrackMinMinutes to missionTrackMaxMinutes. */
+  /**
+   * Crossfade when a track is replaced in the same category: at the end of the
+   * track, or after the mission or peace track time.
+   */
   crossfadeRotationSeconds: number;
   /** Display names keyed by the soundtrack prefix in track file names. */
   soundtrackNames: Record<string, string>;
@@ -74,6 +83,8 @@ export const DEFAULT_SETTINGS: Settings = {
   holdSeconds: 30,
   missionTrackMinMinutes: 15,
   missionTrackMaxMinutes: 20,
+  peaceTrackMinMinutes: 7,
+  peaceTrackMaxMinutes: 10,
   crossfadeBriefingToMissionSeconds: 8,
   crossfadeUpSeconds: 2,
   crossfadeDownSeconds: 8,

@@ -225,12 +225,14 @@ describe("Mixer", () => {
     });
   });
 
-  describe("mission track rotation", () => {
+  describe("track rotation", () => {
     const MINUTE = 60_000;
     const rotation = (random: number): TrackRotation => ({
-      categories: ["mission"],
-      minMs: 15 * MINUTE,
-      maxMs: 20 * MINUTE,
+      windows: {
+        mission: { minMs: 15 * MINUTE, maxMs: 20 * MINUTE },
+        peace: { minMs: 7 * MINUTE, maxMs: 10 * MINUTE },
+      },
+      endLeadMs: 15_000,
       random: () => random,
     });
     const mission = [player("viper 1", "blue", "mission")];
@@ -308,16 +310,72 @@ describe("Mixer", () => {
       expect(p!.track?.startTime).toBe(0);
     });
 
-    test("other categories do not change", () => {
+    test("a peace track changes at a random time in its window", () => {
       const mixer = new Mixer();
       const { pick } = picker();
+      const [p] = mixer.mix(
+        [categoryStream("peace")],
+        null,
+        0,
+        HOLD_MS,
+        pick,
+        rotation(0.5),
+      );
+      expect(p!.track?.changeTime).toBe(8.5 * MINUTE);
+    });
+
+    test("a track changes before it ends", () => {
+      const mixer = new Mixer();
+      const pick = (category: Category, exclude?: string): Track => ({
+        file:
+          exclude === undefined ? `${category}-1.opus` : `${category}-2.opus`,
+        duration: 180,
+      });
+      const r = rotation(0);
+      const listeners = [team("blue")];
+      const [first] = mixer.mix(listeners, [], 0, HOLD_MS, pick, r);
+      expect(first!.track?.changeTime).toBe(165_000);
+      expect(mixer.nextChangeTime(0)).toBe(165_000);
+
+      const [after] = mixer.mix(listeners, [], 165_000, HOLD_MS, pick, r);
+      expect(after!.track?.file).toBe("briefing-2.opus");
+      expect(after!.rotated).toBe(true);
+    });
+
+    test("a track that ends before its window changes at its end", () => {
+      const mixer = new Mixer();
+      const pick = (): Track => ({ file: "short.opus", duration: 300 });
+      const [p] = mixer.mix(
+        [personal("viper 1")],
+        mission,
+        0,
+        HOLD_MS,
+        pick,
+        rotation(0),
+      );
+      expect(p!.track?.changeTime).toBe(285_000);
+    });
+
+    test("a track without a length in a category without a window does not change", () => {
+      const mixer = new Mixer();
+      const pick = (): Track => ({ file: "unknown.opus", duration: null });
       const r = rotation(0);
       mixer.mix([team("blue")], [], 0, HOLD_MS, pick, r);
       const [p] = mixer.mix([team("blue")], [], 60 * MINUTE, HOLD_MS, pick, r);
       expect(p!.track).toMatchObject({
-        file: "briefing-1.opus",
+        file: "unknown.opus",
         changeTime: null,
       });
+      expect(mixer.nextChangeTime(60 * MINUTE)).toBeNull();
+    });
+
+    test("the next change time ignores past change times", () => {
+      const mixer = new Mixer();
+      const pick = (): Track => ({ file: "only.opus", duration: 180 });
+      const r = rotation(0);
+      mixer.mix([team("blue")], [], 0, HOLD_MS, pick, r);
+      mixer.mix([team("blue")], [], 200_000, HOLD_MS, pick, r);
+      expect(mixer.nextChangeTime(200_000)).toBeNull();
     });
   });
 

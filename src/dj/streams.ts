@@ -80,7 +80,7 @@ export interface CurrentTrack {
   duration: number | null;
   /** Measured loudness, if the playlist states it. */
   loudness?: Loudness;
-  /** Server time in milliseconds when the track is replaced, or null if the category has no rotation. */
+  /** Server time in milliseconds when the track is replaced, or null if it is never replaced. */
   changeTime: number | null;
 }
 
@@ -163,17 +163,46 @@ function resolveStream(
   };
 }
 
-/**
- * When to replace a track that has played for a long time. Each track is replaced
- * at a random time between minMs and maxMs after it starts.
- */
-export interface TrackRotation {
-  /** Categories whose tracks are replaced. */
-  categories: readonly Category[];
+/** A track is replaced at a random time between minMs and maxMs after it starts. */
+export interface RotationWindow {
   minMs: number;
   maxMs: number;
+}
+
+/**
+ * When to replace a track. A track with a known length is replaced endLeadMs
+ * before it ends, so the crossfade finishes as the track ends. A track in a
+ * category with a window is also replaced at a random time in the window,
+ * if that time is earlier.
+ */
+export interface TrackRotation {
+  windows: Partial<Record<Category, RotationWindow>>;
+  endLeadMs: number;
   /** Returns a number in [0, 1). */
   random: () => number;
+}
+
+/** Returns when a track that starts at startTime is replaced, or null if it is never replaced. */
+function changeTimeOf(
+  rotation: TrackRotation,
+  category: Category,
+  startTime: number,
+  durationSeconds: number | null,
+  random: number,
+): number | null {
+  const times: number[] = [];
+  const window = rotation.windows[category];
+  if (window) {
+    const windowMs = window.maxMs - window.minMs;
+    times.push(startTime + window.minMs + random * windowMs);
+  }
+  if (durationSeconds) {
+    const lengthMs = durationSeconds * 1000;
+    // A track shorter than the lead time plays to its end.
+    const leadMs = rotation.endLeadMs < lengthMs ? rotation.endLeadMs : 0;
+    times.push(startTime + lengthMs - leadMs);
+  }
+  return times.length > 0 ? Math.min(...times) : null;
 }
 
 /** Applies hold times to each stream and assigns each coalition one track per category. */
@@ -188,6 +217,27 @@ export class Mixer {
   reset(): void {
     this.holds.clear();
     this.tracks = {};
+  }
+
+  /**
+   * Returns the earliest change time after now of the current tracks, or null if
+   * none. Change times before now are ignored: a track from a playlist with one
+   * track keeps playing after its change time.
+   */
+  nextChangeTime(now: number): number | null {
+    let earliest: number | null = null;
+    for (const coalitionTracks of Object.values(this.tracks)) {
+      for (const track of Object.values(coalitionTracks)) {
+        const changeTime = track.changeTime;
+        const isFuture = changeTime !== null && changeTime > now;
+        const isEarlier =
+          isFuture && (earliest === null || changeTime < earliest);
+        if (isEarlier) {
+          earliest = track.changeTime;
+        }
+      }
+    }
+    return earliest;
   }
 
   /**
@@ -223,14 +273,16 @@ export class Mixer {
       }
     }
 
-    const isRotated = (category: Category): boolean =>
-      rotation !== undefined && rotation.categories.includes(category);
     const start = (category: Category, picked: Track): CurrentTrack => {
-      let changeTime: number | null = null;
-      if (rotation && isRotated(category)) {
-        const windowMs = rotation.maxMs - rotation.minMs;
-        changeTime = now + rotation.minMs + rotation.random() * windowMs;
-      }
+      const changeTime = rotation
+        ? changeTimeOf(
+            rotation,
+            category,
+            now,
+            picked.duration,
+            rotation.random(),
+          )
+        : null;
       return {
         file: picked.file,
         startTime: now,
@@ -252,11 +304,19 @@ export class Mixer {
         if (picked) {
           coalitionTracks[category] = start(category, picked);
         }
-      } else if (rotation && isRotated(category)) {
-        // Tracks saved before rotation existed have no change time.
+      } else if (rotation) {
+        // Tracks saved before their category rotated have no change time.
         const changeTime =
-          existing.changeTime ?? existing.startTime + rotation.minMs;
-        if (now >= changeTime) {
+          existing.changeTime ??
+          changeTimeOf(
+            rotation,
+            category,
+            existing.startTime,
+            existing.duration,
+            0,
+          );
+        const isDue = changeTime !== null && now >= changeTime;
+        if (isDue) {
           const picked = pickTrack(category, existing.file);
           // A playlist with one track keeps playing that track.
           const isDifferentTrack = picked && picked.file !== existing.file;

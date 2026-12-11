@@ -132,6 +132,13 @@ DCS DJ chooses a playlist for each player based on what the player is doing:
   rest. Use calm, relaxing tracks to end the sortie with a sense of sonder and
   wistfulness.
 
+When a track ends, DCS DJ crossfades to another track from the same playlist.
+DCS DJ also replaces a `mission` track after 15 to 20 minutes and a `peace`
+track after 7 to 10 minutes. The `missionTrackMinMinutes`,
+`missionTrackMaxMinutes`, `peaceTrackMinMinutes`, and `peaceTrackMaxMinutes`
+settings set these times. A track without a length in the playlist repeats
+until it is replaced. To add lengths, see [Normalize Loudness](#normalize-loudness).
+
 Example of what the .m3u8 playlists should look like:
 
 ```
@@ -160,8 +167,9 @@ Note: playlist file changes take up to 10 minutes to take effect.
 ## Normalize Loudness
 
 Tracks from different soundtracks are mastered at different loudness levels.
-DCS DJ includes a tool to measure the loudness of each track and save that
-info, so during playback, the music plays at a consistent volume.
+DCS DJ includes a tool to measure the loudness and length of each track and
+save them in the playlists. During playback, the music plays at a consistent
+volume, and each track is replaced when it ends.
 
 To update the measurements, install [FFmpeg](https://ffmpeg.org), then run:
 
