@@ -30,8 +30,8 @@ as a project dependency, so you run it with `bunx cf`.
 
 - A Cloudflare account. Note that R2 requires a payment method on the account,
   even for usage within the free tier.
-- [Bun](https://bun.sh), a Javascript runtime and toolkit.
-- [Node.js](https://nodejs.org), latest LTS release. `cf` runs on Node.js.
+- [Bun](https://bun.sh) and [Node.js](https://nodejs.org) (Node.js 22.18.0 or
+  later).
 - A DCS server with Tacview real-time telemetry enabled. The telemetry port
   (42674 by default) must be reachable from the internet. It may be password
   protected.
