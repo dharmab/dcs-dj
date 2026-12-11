@@ -624,10 +624,6 @@ export class DJServer extends DurableObject<Env> {
           minMs: this.settings.missionTrackMinMinutes * MINUTE,
           maxMs: this.settings.missionTrackMaxMinutes * MINUTE,
         },
-        peace: {
-          minMs: this.settings.peaceTrackMinMinutes * MINUTE,
-          maxMs: this.settings.peaceTrackMaxMinutes * MINUTE,
-        },
       },
       endLeadMs: this.settings.crossfadeRotationSeconds * 1000,
       random: Math.random,

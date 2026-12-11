@@ -230,7 +230,6 @@ describe("Mixer", () => {
     const rotation = (random: number): TrackRotation => ({
       windows: {
         mission: { minMs: 15 * MINUTE, maxMs: 20 * MINUTE },
-        peace: { minMs: 7 * MINUTE, maxMs: 10 * MINUTE },
       },
       endLeadMs: 15_000,
       random: () => random,
@@ -308,20 +307,6 @@ describe("Mixer", () => {
         r,
       );
       expect(p!.track?.startTime).toBe(0);
-    });
-
-    test("a peace track changes at a random time in its window", () => {
-      const mixer = new Mixer();
-      const { pick } = picker();
-      const [p] = mixer.mix(
-        [categoryStream("peace")],
-        null,
-        0,
-        HOLD_MS,
-        pick,
-        rotation(0.5),
-      );
-      expect(p!.track?.changeTime).toBe(8.5 * MINUTE);
     });
 
     test("a track changes before it ends", () => {
