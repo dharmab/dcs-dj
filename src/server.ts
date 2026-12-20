@@ -109,7 +109,9 @@ export class DJServer extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => {
+    // A constructor cannot await. The runtime holds incoming events until the
+    // callback finishes: https://developers.cloudflare.com/durable-objects/api/state/#blockconcurrencywhile
+    void ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get<PersistedState>(STATE_KEY);
       if (!saved) {
         return;
@@ -192,9 +194,9 @@ export class DJServer extends DurableObject<Env> {
       });
     }
 
-    let attempt = "";
+    let attempt: string;
     try {
-      const body = (await request.json()) as { password?: unknown };
+      const body = await request.json<{ password?: unknown }>();
       attempt = typeof body.password === "string" ? body.password : "";
     } catch {
       return new Response("bad request", { status: 400 });
@@ -460,7 +462,9 @@ export class DJServer extends DurableObject<Env> {
       clearTimeout(timeout);
     }
 
-    const reader = socket.readable.getReader();
+    // Cloudflare TCP sockets read bytes, but the type declares ReadableStream<any>.
+    const reader =
+      socket.readable.getReader() as ReadableStreamDefaultReader<Uint8Array>;
     const writer = socket.writable.getWriter();
     const lineReader = new AcmiLineReader();
 
