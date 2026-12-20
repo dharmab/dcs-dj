@@ -78,10 +78,10 @@ const DEFAULT_SELECTION: Selection = { kind: "team", coalition: "blue" };
 
 let selection: Selection = (() => {
   try {
-    return (
-      JSON.parse(localStorage.getItem(storageKey) ?? "null") ??
-      DEFAULT_SELECTION
-    );
+    const saved = JSON.parse(
+      localStorage.getItem(storageKey) ?? "null",
+    ) as Selection | null;
+    return saved ?? DEFAULT_SELECTION;
   } catch {
     return DEFAULT_SELECTION;
   }
@@ -261,17 +261,23 @@ function connect(): void {
   socket.addEventListener("message", (e) =>
     handle(JSON.parse(e.data as string) as ServerMessage),
   );
-  socket.addEventListener("close", async () => {
-    socket = undefined;
-    statusLabel.textContent = "Disconnected. Reconnecting…";
+  socket.addEventListener("close", () => void onSocketClosed());
+}
+
+async function onSocketClosed(): Promise<void> {
+  socket = undefined;
+  statusLabel.textContent = "Disconnected. Reconnecting…";
+  try {
     const session = await fetch(`/s/${serverId}/session`);
     if (session.status === 401) {
       showLogin();
       return;
     }
-    setTimeout(connect, reconnectDelay);
-    reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
-  });
+  } catch {
+    // fetch rejects when the network is down. Keep retrying the socket.
+  }
+  setTimeout(connect, reconnectDelay);
+  reconnectDelay = Math.min(reconnectDelay * 2, 30_000);
 }
 
 // ------------------------------------------------------------------ Login
@@ -282,14 +288,25 @@ function showLogin(): void {
   passwordInput.focus();
 }
 
-loginForm.addEventListener("submit", async (e) => {
+loginForm.addEventListener("submit", (e) => {
   e.preventDefault();
+  void logIn();
+});
+
+async function logIn(): Promise<void> {
   loginError.hidden = true;
-  const response = await fetch(`/s/${serverId}/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password: passwordInput.value }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/s/${serverId}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: passwordInput.value }),
+    });
+  } catch {
+    loginError.textContent = "Could not reach the server. Try again.";
+    loginError.hidden = false;
+    return;
+  }
   if (!response.ok) {
     loginError.textContent = await response.text();
     loginError.hidden = false;
@@ -299,7 +316,7 @@ loginForm.addEventListener("submit", async (e) => {
   loginForm.hidden = true;
   startApp();
   playback.start();
-});
+}
 
 function startApp(): void {
   appSection.hidden = false;

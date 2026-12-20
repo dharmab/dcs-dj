@@ -36,32 +36,43 @@ function fakeBucket(): AudioBucket & { keys: string[] } {
       writeHttpMetadata: () => {},
     };
   };
+
+  function lookup(
+    key: string,
+    range: Headers,
+    onlyIf: Headers,
+  ): AudioObject | null {
+    if (key !== "track.opus") {
+      return null;
+    }
+    if (onlyIf.get("If-None-Match") === '"etag"') {
+      return object(undefined, false);
+    }
+    const header = range.get("Range");
+    const match = header ? /^bytes=(\d*)-(\d*)$/.exec(header) : null;
+    if (!match) {
+      return object();
+    }
+    const [, from, to] = match;
+    if (from === "") {
+      return object({ suffix: Number(to) });
+    }
+    const offset = Number(from);
+    const length = to === "" ? undefined : Number(to) - offset + 1;
+    return object({ offset, length });
+  }
+
   return {
     keys,
-    async head(key) {
+    head(key) {
       keys.push(key);
-      return key === "track.opus" ? object(undefined, false) : null;
+      return Promise.resolve(
+        key === "track.opus" ? object(undefined, false) : null,
+      );
     },
-    async get(key, { range, onlyIf }) {
+    get(key, { range, onlyIf }) {
       keys.push(key);
-      if (key !== "track.opus") {
-        return null;
-      }
-      if (onlyIf.get("If-None-Match") === '"etag"') {
-        return object(undefined, false);
-      }
-      const header = range.get("Range");
-      const match = header ? /^bytes=(\d*)-(\d*)$/.exec(header) : null;
-      if (!match) {
-        return object();
-      }
-      const [, from, to] = match;
-      if (from === "") {
-        return object({ suffix: Number(to) });
-      }
-      const offset = Number(from);
-      const length = to === "" ? undefined : Number(to) - offset + 1;
-      return object({ offset, length });
+      return Promise.resolve(lookup(key, range, onlyIf));
     },
   };
 }

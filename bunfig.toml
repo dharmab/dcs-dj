@@ -1,0 +1,3 @@
+[lint]
+# Also run the rules that need types, such as no-floating-promises.
+typeAware = true
